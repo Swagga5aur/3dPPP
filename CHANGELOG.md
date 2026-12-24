@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+# Changelog
+
+## Unreleased
+
+- Rig: **Suggest joints** finds the limbs from the model's shape and puts
+  joints down the middle of each, the same on both sides where the model is.
+  **Limbs** asks for more or fewer. A joint dragged keeps its depth in the body
+  rather than going back to the middle of it.
+- Rig: wings are found. Where parts of the model look like them, **Suggest
+  joints** shows them in colour and asks what each is: a wing, which gets one
+  limb from root to tip; a limb like any other; or neither.
+- Rig: **Both sides**, under Joints and Pose. What is done to a joint — placed,
+  moved, split, removed, made stiffer, turned — is done to the one opposite as
+  well. Joints in the middle stay single and turn freely.
+- Rig: a limb moves only what is about as near to it as it is thick. Turning a
+  leg no longer pulls at a chin or a backpack that has no joints of its own.
+- Rig: a **Paint** mode between Joints and Pose, for what the joints still get
+  wrong, with Colourise's brush, part and fill tools. **Stays still** is moved
+  by no joint; **Follows joint** goes with one joint and keeps its shape. Soft
+  edge sets how far round it the surface goes over to moving. Undone, saved
+  with the project, and kept when the model is painted in other colours.
+- Rig: many joints are ready to pose in about half the time.
+
+## 0.1.0 (2026-12-24)
+
+First version of its own, made from ScanRuler 0.15.10. What was changed in
+ScanRuler before that, Colourise, Rig and Assemble included, is in
+[docs/scanruler-changelog.md](docs/scanruler-changelog.md).
+
+- Opens on Colourise, with Rig and Assemble beside it, always on.
+- The measuring workspaces are hidden; Reverse engineer, Mesh Tools, the agent
+  connection, the support card and the sample scan are gone.
+- Its own name, icon and About page, which names ScanRuler, the licence and
+  where this version's source is.
+- Builds itself for GitHub Pages.
+- Projects saved in ScanRuler with these workspaces still open.

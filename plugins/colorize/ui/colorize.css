@@ -1,0 +1,475 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The palette: a row of swatches, the one in hand ringed, and the picker
+   that gives it another colour. */
+
+.colorize-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.colorize-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.colorize-swatch.on {
+  border-color: var(--ink);
+}
+
+/* A part waiting for what becomes of its pockets: a box that stands out
+   from the panel round it, as a question does. */
+.colorize-choice {
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.colorize-choice p {
+  margin: 0 0 6px;
+}
+
+/* The colours of a coloured 3MF, shown while it asks whether to keep them. */
+.colorize-file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+
+.colorize-file-chips span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* The picture's colours, each group framed together; those left out faded
+   and crossed. */
+.colorize-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+
+.colorize-group {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.4));
+  border-radius: 14px;
+}
+
+.colorize-group.out {
+  border-style: dashed;
+}
+
+.colorize-swatch.out {
+  opacity: 0.35;
+  background-image: linear-gradient(45deg, transparent 45%, var(--ink) 45%, var(--ink) 55%, transparent 55%) !important;
+}
+
+/* A colour of a plate's picture that others are joined into: theirs small
+   beside it. */
+.colorize-group .colorize-shade {
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.colorize-palette.joining .colorize-swatch:not(.on) {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.colorize-palette.joining .colorize-swatch.picked {
+  outline: 2px solid var(--accent);
+}
+
+.colorize-palette.joining .colorize-swatch.on:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+/* A colour locked: a padlock on it, white on a dark disc so that it shows on
+   any colour. */
+.colorize-swatch.locked {
+  position: relative;
+}
+
+.colorize-swatch.locked::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #16181c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.2 5.6V4.3a1.8 1.8 0 0 1 3.6 0v1.3' fill='none' stroke='white' stroke-width='1.1'/%3E%3Crect x='3.2' y='5.4' width='5.6' height='3.9' rx='.7' fill='white'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+
+.colorize-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A picture to lay onto the model, the pairs' spots numbered on it. */
+.colorize-picture {
+  position: relative;
+  margin: 6px 0;
+  line-height: 0;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(rgba(127, 127, 127, 0.18) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+
+.colorize-picture img {
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.colorize-region {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.colorize-picture.picking {
+  cursor: crosshair;
+  outline: 2px solid var(--accent);
+}
+
+.colorize-pair-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  border: 1px solid #fff;
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+
+.colorize-pair-dot.inline {
+  position: static;
+  display: inline-block;
+  transform: none;
+  margin-right: 6px;
+}
+
+.colorize-pairs {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* Add a colour, or take the one in hand out: round like the swatches. */
+.colorize-palette-add {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+  font-size: 15px;
+}
+
+/* Change the colour in hand: a button with the palette's mark, its word and
+   a dot of the colour; the browser's picker lies over it, unseen, and takes
+   the click. */
+.colorize-edit {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 10px;
+  padding: 3px 10px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.4));
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.colorize-edit:hover {
+  border-color: var(--accent);
+}
+
+.colorize-edit:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.colorize-edit-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.colorize-edit input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Paint the parts at the spots and its info dot: not a .toolrow, whose
+   button padding would squeeze the dot's icon away. */
+.colorize-pairparts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.colorize-pairparts > button.block {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The picture enlarged: a window floating over the viewport, moved by its
+   title bar and sized from its corner, the model still clickable beside it. */
+.colorize-zoomwin {
+  position: fixed;
+  z-index: 60;
+  width: 560px;
+  height: 480px;
+  min-width: 260px;
+  min-height: 200px;
+  max-width: 95vw;
+  max-height: 90vh;
+  resize: both;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel, #1e2126);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.colorize-zoomwin-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  user-select: none;
+}
+
+.colorize-zoomwin-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.colorize-zoomwin-head button {
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.colorize-zoomwin-zoom {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.colorize-zoomwin-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.colorize-zoomwin-bar .hint {
+  flex: 1;
+  margin: 0;
+}
+
+.colorize-zoomwin-view {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: repeating-conic-gradient(rgba(127, 127, 127, 0.18) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+
+.colorize-zoomwin-view.picking {
+  cursor: crosshair;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.colorize-zoomwin-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  line-height: 0;
+  transform-origin: 0 0;
+}
+
+.colorize-zoomwin-stage img {
+  width: 100%;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+/* The model's pictures, one tab each: a thumbnail and its name. */
+.colorize-sheets {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0;
+  overflow-x: auto;
+}
+
+.colorize-sheets button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 140px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.colorize-sheets button.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.colorize-sheets img {
+  width: 28px;
+  height: 20px;
+  object-fit: contain;
+  flex: none;
+}
+
+.colorize-sheets span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+/* Each pair's colour, beside its number: a small swatch, ringed when it
+   was chosen by hand rather than read off the picture. */
+.colorize-pairs li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.colorize-pairs .colorize-pair-colour {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* A colour spot's number: of no picture, so in no pair's colour. */
+.colorize-pairs .colorize-spot-dot {
+  background: var(--muted, #9e9e9e);
+}
+
+.colorize-pairs .colorize-wall-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.colorize-pairs .colorize-pair-colour.chosen {
+  border-color: var(--accent);
+}
+
+.colorize-pairs .colorize-pair-colour.on {
+  border-color: var(--ink);
+}
+
+/* The chooser opens in the list, under its pair, across the list's width:
+   the pairs after it carry on below it. */
+.colorize-pairs li.colorize-pair-chooser {
+  flex-basis: 100%;
+  display: block;
+  margin: 0 0 4px;
+}
+
+/* A pair or spot that paints its part and no further. */
+.colorize-pairs .colorize-pair-colour.kept {
+  outline: 2px dashed var(--ink);
+  outline-offset: 1px;
+}
+
+.colorize-pair-chooser .colorize-groups {
+  margin: 2px 0 6px;
+}
+
+/* The palette over a press held on the model, over the enlarged picture too:
+   placed and hit-tested by core/spotPalette.ts, which knows the cells' size. */
+.colorize-hold {
+  position: fixed;
+  z-index: 70;
+  display: grid;
+  background: var(--panel, #1e2126);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--line), 0 8px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  user-select: none;
+}
+
+.colorize-hold-colour {
+  margin: 4px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.colorize-hold-colour.on {
+  border-color: var(--muted, #9e9e9e);
+}
+
+.colorize-hold-colour.over {
+  border-color: var(--ink);
+  transform: scale(1.2);
+}
+
+/* Where the spot will go, in the colour the pointer is on. */
+.colorize-hold-at {
+  position: fixed;
+  z-index: 70;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}

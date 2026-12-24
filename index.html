@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The page never zooms: on a phone a pinch belongs to the 3D viewport,
+         and a page zoomed by one left the instrument stuck in a corner of
+         the window. maximum-scale also keeps iOS from zooming in on a
+         focused field and staying there. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>3dPPP</title>
+    <meta
+      name="description"
+      content="Colour, pose and cut figures into parts, ready to print — in your browser. Everything stays local."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/b612-mono-400.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* pre-CSS paint: chassis gray instead of a white flash — and the dark
+         chassis where that is what was chosen (the same key the settings
+         store keeps it under; the figures match --chassis in styles.css). */
+      html { background: #e7e6e1; }
+      html[data-theme='dark'] { background: #1b1d20; }
+    </style>
+    <!-- A file, not an inline script, so the Content-Security-Policy in
+         public/_headers needs no hash or 'unsafe-inline' for it. Classic and
+         blocking on purpose: it must run before the first paint. -->
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

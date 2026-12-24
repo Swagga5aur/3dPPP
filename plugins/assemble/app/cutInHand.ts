@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The cut in hand, worked out from the store: the plane through the selected
+// piece, or the ring drawn round it, and the face either opens — what is
+// drawn on the part, and what the connectors are placed on. Each is kept
+// until what it is made from changes: a piece of the full model is hundreds
+// of thousands of triangles, and the face is asked for on every render.
+
+import type { Vec3 } from '../../../src/core/types'
+import { facePoint, planeFace, ringFace, type CutFace } from '../core/cutFace'
+import { FLEX_SIZE, fitJoint, type FlexPlace } from '../core/flexJoint'
+import type { PieceMesh } from '../core/pieceMesh'
+import { edgeGraph, openPath, ringCap, ringThrough, type EdgeGraph, type RingCap } from '../core/ringCut'
+import { planeNormal, useAssemble, type Piece } from '../state/assembleStore'
+
+export function selectedPiece(): Piece | null {
+  const { pieces, selected } = useAssemble.getState()
+  return pieces.find((p) => p.id === selected) ?? null
+}
+
+const boxes = new WeakMap<PieceMesh, { min: Vec3; max: Vec3 }>()
+
+/** A piece's bounding box. */
+export function boxOf(mesh: PieceMesh): { min: Vec3; max: Vec3 } {
+  let box = boxes.get(mesh)
+  if (!box) {
+    const min: Vec3 = [Infinity, Infinity, Infinity]
+    const max: Vec3 = [-Infinity, -Infinity, -Infinity]
+    const p = mesh.positions
+    for (let i = 0; i < p.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        if (p[i + k] < min[k]) min[k] = p[i + k]
+        if (p[i + k] > max[k]) max[k] = p[i + k]
+      }
+    }
+    box = { min, max }
+    boxes.set(mesh, box)
+  }
+  return box
+}
+
+export const middleOf = (mesh: PieceMesh): Vec3 => {
+  const { min, max } = boxOf(mesh)
+  return [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]
+}
+
+/** How far the piece reaches each way along `n` from its middle: the range
+ *  the plane can be moved through. */
+export function reachAlong(mesh: PieceMesh, n: Vec3): { low: number; high: number } {
+  const c = middleOf(mesh)
+  let low = Infinity
+  let high = -Infinity
+  const p = mesh.positions
+  for (let i = 0; i < p.length; i += 3) {
+    const d = (p[i] - c[0]) * n[0] + (p[i + 1] - c[1]) * n[1] + (p[i + 2] - c[2]) * n[2]
+    if (d < low) low = d
+    if (d > high) high = d
+  }
+  return { low, high }
+}
+
+const graphs = new WeakMap<PieceMesh, EdgeGraph>()
+
+export function graphOf(mesh: PieceMesh): EdgeGraph {
+  let g = graphs.get(mesh)
+  if (!g) {
+    g = edgeGraph(mesh.indices, mesh.positions.length / 3)
+    graphs.set(mesh, g)
+  }
+  return g
+}
+
+/** The plane in hand through the selected piece. */
+export function planeInHand(): { origin: Vec3; normal: Vec3 } | null {
+  const s = useAssemble.getState()
+  const piece = selectedPiece()
+  if (s.tool !== 'plane' || !piece) return null
+  const normal = planeNormal(s.planeAxis, s.planeTiltA, s.planeTiltB)
+  const c = middleOf(piece.mesh)
+  return { origin: [c[0] + s.planeShift * normal[0], c[1] + s.planeShift * normal[1], c[2] + s.planeShift * normal[2]], normal }
+}
+
+let ringKept: { mesh: PieceMesh; stops: readonly number[]; closed: boolean; path: number[]; cap: RingCap | null } | null = null
+
+/** The ring drawn so far along the selected piece's surface: its vertices in
+ *  order — closed, the way back to the first stop included — and, once
+ *  closed, the surface that will close the cut. */
+export function ringInHand(): { path: number[]; closed: boolean; cap: RingCap | null; mesh: PieceMesh } | null {
+  const s = useAssemble.getState()
+  const piece = selectedPiece()
+  if (s.tool !== 'ring' || !piece || s.ringStops.length === 0) return null
+  if (ringKept && ringKept.mesh === piece.mesh && ringKept.stops === s.ringStops && ringKept.closed === s.ringClosed) return ringKept
+  const g = graphOf(piece.mesh)
+  let path: number[]
+  let cap: RingCap | null = null
+  if (s.ringClosed) {
+    path = ringThrough(piece.mesh.positions, g, s.ringStops) ?? []
+    if (path.length >= 3) cap = ringCap(piece.mesh.positions, path)
+  } else {
+    path = openPath(piece.mesh.positions, g, s.ringStops)
+  }
+  ringKept = { mesh: piece.mesh, stops: s.ringStops, closed: s.ringClosed, path, cap }
+  return ringKept
+}
+
+let faceKept: { key: unknown[]; face: CutFace | null } | null = null
+
+/** The face the cut in hand opens, or null while there is none yet: a ring
+ *  not closed, or a plane that misses the piece. */
+export function faceInHand(): CutFace | null {
+  const s = useAssemble.getState()
+  const piece = selectedPiece()
+  if (!piece || !s.tool) return null
+  const key = [piece.mesh, s.tool, s.planeAxis, s.planeTiltA, s.planeTiltB, s.planeShift, s.ringStops, s.ringClosed]
+  if (faceKept && faceKept.key.length === key.length && faceKept.key.every((k, i) => k === key[i])) return faceKept.face
+  let face: CutFace | null = null
+  if (s.tool === 'plane') {
+    const plane = planeInHand()
+    if (plane) {
+      face = planeFace(piece.mesh.positions, piece.mesh.indices, plane.origin, plane.normal)
+      if (face.loops.length === 0) face = null
+    }
+  } else {
+    const ring = ringInHand()
+    if (ring?.closed && ring.cap) {
+      const pts = new Float32Array(ring.path.length * 3)
+      ring.path.forEach((v, i) => pts.set(piece.mesh.positions.subarray(v * 3, v * 3 + 3), i * 3))
+      face = ringFace(pts, ring.cap.centre, ring.cap.normal)
+    }
+  }
+  faceKept = { key, face }
+  return face
+}
+
+let flexKept: { key: unknown[]; tries: FlexPlace[] } | null = null
+
+/** Where the flexible joint in hand may go, best first — where it was put, or
+ *  where it fits best; none when the face has no room for it. */
+export function flexInHand(): FlexPlace[] {
+  const s = useAssemble.getState()
+  const face = s.connKind === 'flex' ? faceInHand() : null
+  if (!face) return []
+  const key = [face, s.connectors, s.flexSize, s.flexGap]
+  if (flexKept && flexKept.key.every((k, i) => k === key[i])) return flexKept.tries
+  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize)
+  flexKept = { key, tries }
+  return tries
+}
+
+/** The thickness shown while none is set and none fits. */
+export const flexSizeShown = (): number => useAssemble.getState().flexSize ?? flexInHand()[0]?.size ?? FLEX_SIZE.min
+
+/** The connectors placed, in the piece's coordinates. */
+export function connectorPoints(face: CutFace): Vec3[] {
+  return useAssemble.getState().connectors.map((c) => facePoint(face, c.x, c.y))
+}

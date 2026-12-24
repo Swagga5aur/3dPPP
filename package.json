@@ -1,0 +1,49 @@
+{
+  "name": "3dppp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "author": "Lasse Brams Vinther (https://github.com/Swagga5aur)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Swagga5aur/3dPPP.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "node scripts/check-plugin-boundary.mjs && node scripts/check-units.mjs && node scripts/check-i18n.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "manifold-3d": "3.2.1",
+    "meshoptimizer": "1.2.0",
+    "meshstep": "0.1.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.8.0",
+    "zustand": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "puppeteer-core": "^25.6.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "vitest": "^5.0.5"
+  },
+  "description": "Colour, pose and cut figures into parts, ready to print. Based on ScanRuler by CNC Kitchen.",
+  "contributors": [
+    "Stefan Hermann (CNC Kitchen) <stefan@cnckitchen.com>"
+  ]
+}
