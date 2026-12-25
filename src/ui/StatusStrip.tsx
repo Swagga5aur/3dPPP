@@ -13,6 +13,7 @@ import { useDeviation } from '../state/deviationStore'
 import { useThickness } from '../state/thicknessStore'
 import { useFlat } from '../state/flatStore'
 import { useT } from '../i18n/react'
+import { SupportMe } from './SupportMe'
 
 export function StatusStrip() {
   const busy = useStore((s) => s.busy)
@@ -91,12 +92,13 @@ export function StatusStrip() {
           statusText
         )}
       </div>
+      <SupportMe />
       <button
         className="stripimprint"
         onClick={() => openImprint(true)}
         title={t('shell.strip.imprint.title')}
       >
-        <span className="btxt">{t('shell.strip.imprint')}</span>
+        {t('shell.strip.imprint')}
       </button>
       <div data-test="local-note">
         {t.rich('shell.strip.local', undefined, { l: (c) => <span className="ltxt">{c}</span> })}

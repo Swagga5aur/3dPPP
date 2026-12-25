@@ -6,7 +6,7 @@ import type { Translation } from '../../i18n'
 export default {
   // ---- Die obere Leiste -------------------------------------------------------
   /** Unter dem Namen, in Großbuchstaben. */
-  'shell.brand.caption': "Färben · Pose · Zerlegen · Drucken",
+  'shell.brand.caption': 'Paint Pose Printease',
   'shell.source.title': "Quellcode dieser Version (AGPL-3.0-only) auf GitHub",
   'shell.source.title.core': 'Quellcode des Open-Source-Kerns (AGPL-3.0-only) auf GitHub',
 

@@ -18,7 +18,7 @@
 }
 
 .assemble-list li.on {
-  background: color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent);
+  background: color-mix(in srgb, var(--accent, #c9500f) 18%, transparent);
 }
 
 .assemble-pick {
@@ -64,14 +64,14 @@
 }
 
 .assemble-row button.on {
-  outline: 2px solid var(--accent, #3b82f6);
+  outline: 2px solid var(--accent, #c9500f);
 }
 
 .assemble-panel .linkish {
   background: none;
   border: none;
   padding: 0;
-  color: var(--accent, #3b82f6);
+  color: var(--accent, #c9500f);
   text-decoration: underline;
   cursor: pointer;
   font: inherit;

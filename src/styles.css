@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* "Werkbank" theme — software as a measuring instrument. Warm-gray chassis,
-   recessed input wells, CNC-Kitchen-blue accent, DRO-style readouts. Shared
+   recessed input wells, orange accent, DRO-style readouts. Shared
    with filaSim so the two tools read as one bench.
    Type: Barlow (DIN heritage) for UI, Barlow Semi Condensed for small caps
    labels, B612 Mono (the Airbus cockpit face) for all data. All three are
@@ -73,9 +73,9 @@
   --ink: #26282a;
   --dim: #75787b;
   --faint: #9a9d9f;
-  --accent: #1877c0; /* CNC Kitchen brand blue */
-  --accent-d: #12629f;
-  --accent-soft: #d9e8f5;
+  --accent: #c9500f; /* orange, dark enough for white text on it */
+  --accent-d: #a33f0a;
+  --accent-soft: #f9e2d3;
   --green: #2e7d46; /* status lamp */
   --red: #b3361c;
   --amber: #c97b10;
@@ -110,9 +110,9 @@
   --ink: #e4e6e8;
   --dim: #a0a4a8;
   --faint: #767a7f;
-  --accent: #3f93d6;
-  --accent-d: #62aae4;
-  --accent-soft: #223c55;
+  --accent: #dc6226;
+  --accent-d: #f2935c;
+  --accent-soft: #4a2e20;
   --green: #4fb26e;
   --red: #e26b4f;
   --amber: #e2a43b;
@@ -309,10 +309,9 @@ body {
 }
 
 .brand span {
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--dim);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
   font-weight: 600;
   font-family: var(--cond);
 }
@@ -461,9 +460,9 @@ button.primary:hover:not(:disabled) {
   position: relative;
 }
 
-/* Amber, and deliberately not the accent: blue is what this panel already uses
-   to mean "this is the live one", and on a primary button a blue ring is a blue
-   ring around a blue fill. Amber is the annunciator colour — the same one the
+/* Amber, and deliberately not the accent: that is what this panel already uses
+   to mean "this is the live one", and on a primary button it would be a ring
+   round a fill of the same colour. Amber, paler than the accent's orange, is the annunciator colour — the same one the
    busy lamp runs at — so the guidance reads as a lamp rather than as another
    piece of the control. It stands off by a couple of pixels rather than hugging
    the control, because that strip of background is what makes it a ring. */
@@ -2660,7 +2659,35 @@ button.x:disabled {
 }
 
 .sc-btn.paypal {
-  background: #0091d4;
+  background: #c9500f;
+}
+
+.sc-btn.coffee {
+  background: #ffdd00;
+  color: #1b1d20;
+}
+
+/* The links under "Support me", above its key in the status strip. */
+.supportpop {
+  position: fixed;
+  bottom: 38px;
+  z-index: 60;
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.supportpop p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--dim);
 }
 
 .sc-btn.kofi {
@@ -3703,8 +3730,9 @@ button:disabled:has(> .spinner) {
   color: var(--red);
 }
 
+/* The map's low end is blue, whatever the accent is. */
 .devlegend-end.low b {
-  color: var(--accent);
+  color: #3f93d6;
 }
 
 .devlegend-body {

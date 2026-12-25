@@ -4,7 +4,7 @@
 export default {
   // ---- The top bar ----------------------------------------------------------
   /** Under the name, in capitals. */
-  'shell.brand.caption': "Colour · pose · cut · print",
+  'shell.brand.caption': 'Paint Pose Printease',
   'shell.source.title': "Source code of this version (AGPL-3.0-only) on GitHub",
   /** With plugins in use, which are not published there. */
   'shell.source.title.core': 'Source code of the open-source core (AGPL-3.0-only) on GitHub',

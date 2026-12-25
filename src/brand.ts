@@ -9,3 +9,10 @@ export const SOURCE_URL: string = import.meta.env?.VITE_SOURCE_URL || 'https://g
 
 /** The project this one is made from. */
 export const ORIGIN_URL = 'https://github.com/CNCKitchen/scanruler'
+
+/** Where a tip can be given, listed under "Support me" in the status strip.
+ *  One without an address is not shown. */
+export const SUPPORT_LINKS: readonly { kind: 'paypal' | 'coffee'; href: string }[] = [
+  { kind: 'paypal', href: 'https://www.paypal.com/paypalme/Swagga5aur' },
+  { kind: 'coffee', href: 'https://buymeacoffee.com/swagga5aur' },
+]

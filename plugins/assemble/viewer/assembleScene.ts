@@ -59,7 +59,7 @@ export interface CutPreview {
   arrow: { origin: Vec3; normal: Vec3; length: number } | null
 }
 
-const PLANE_COLOUR = '#3b82f6'
+const PLANE_COLOUR = '#f97316'
 const RING_COLOUR = '#ff8a00'
 const OK_COLOUR = '#22c55e'
 const BAD_COLOUR = '#ef4444'
@@ -250,7 +250,7 @@ export class AssembleScene {
         m.transparent = opacity < 1
         m.opacity = opacity
         m.depthWrite = opacity === 1
-        m.emissive.set(mine && !this.ghost && this.drawn.size > 1 ? '#1d4ed8' : '#000000')
+        m.emissive.set(mine && !this.ghost && this.drawn.size > 1 ? '#9a3412' : '#000000')
         m.emissiveIntensity = 0.25
         m.needsUpdate = true
       }

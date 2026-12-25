@@ -119,9 +119,6 @@ export default {
   'settings.beta.reload': 'Takes effect when the page is reloaded.',
   'settings.beta.reloadNow': 'Reload now',
 
-  'settings.support': 'Support',
-  'settings.support.card': '<b>Support card</b> — the thank-you in the corner of the stage, with the ways to give something back. Its × closes it for this visit; switched off here it stays away, the big one below with it.',
-  'settings.support.ask': '<b>Big card on saving</b> — the same thank-you in the middle of the screen after a save or an export, at most once in ten minutes. The file does not wait for it. Its "Don\'t show this again for a week" shows here as off until the week is over.',
 
   // ---- The units window: what an STL about to be opened is in ---------------
   'units.title': 'Units of {file}',
@@ -130,16 +127,11 @@ export default {
   'units.remember': '<b>Don\'t ask again</b> — read every STL in these units. Settings brings the question back.',
   'units.open': 'Open',
 
-  // ---- The support card -----------------------------------------------------
-  'support.thanks': 'Thanks for using 3dPPP!',
-  'support.card': 'This tool is provided <b>completely free</b> by CNC Kitchen. Once you have finished measuring, why not have a look at the store that keeps us making things like this?',
-  'support.link.store': 'Visit CNCKitchen.STORE',
-  'support.link.paypal': 'Send a tip on PayPal',
-  'support.link.kofi': 'Send a tip on Ko-fi',
-  'support.ask.title': 'Thanks for using 3dPPP by CNC Kitchen!',
-  'support.ask': 'This tool is provided <b>completely free</b> by CNC Kitchen. Your file is on its way — why not check out the <store>store</store> that helps us keep making things like this?',
-  'support.ask.off': 'Don\'t show this again for a week',
-  'support.ask.close': 'Close & Continue',
+  // ---- Support me, in the status strip ----
+  'support.me': 'SUPPORT ME',
+  'support.text': '3dPPP is free. If it helped you, a tip is welcome.',
+  'support.paypal': 'Tip with PayPal',
+  'support.coffee': 'Buy me a coffee',
 
   // ---- Imprint and privacy policy -------------------------------------------
   'imprint.title': "About 3dPPP",

@@ -20,6 +20,11 @@
   by no joint; **Follows joint** goes with one joint and keeps its shape. Soft
   edge sets how far round it the surface goes over to moving. Undone, saved
   with the project, and kept when the model is painted in other colours.
+- **Support me** in the strip at the bottom opens the ways to leave a tip. It
+  never opens by itself.
+- A new icon: an orange cube with C, F and D on its sides.
+- The interface is orange where it was blue: keys, icons, links, and Assemble's
+  cut plane and chosen piece.
 - Rig: many joints are ready to pose in about half the time.
 
 ## 0.1.0 (2026-12-24)

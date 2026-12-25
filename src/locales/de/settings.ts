@@ -118,9 +118,6 @@ export default {
   'settings.beta.reload': 'Wirkt, sobald die Seite neu geladen wird.',
   'settings.beta.reloadNow': 'Jetzt neu laden',
 
-  'settings.support': 'Unterstützung',
-  'settings.support.card': '<b>Unterstützer-Karte</b> — das Dankeschön in der Ecke der Ansicht, mit den Wegen, etwas zurückzugeben. Ihr × schließt sie für diesen Besuch; hier ausgeschaltet bleibt sie weg, und die große unten mit ihr.',
-  'settings.support.ask': '<b>Große Karte beim Speichern</b> — dasselbe Dankeschön in der Mitte des Bildschirms nach einem Speichern oder Export, höchstens einmal in zehn Minuten. Die Datei wartet nicht darauf. Ihr „Eine Woche lang nicht mehr anzeigen“ steht hier als aus, bis die Woche um ist.',
 
   // ---- Das Einheitenfenster: worin eine STL vorliegt, die geöffnet wird -----
   'units.title': 'Einheiten von {file}',
@@ -129,16 +126,11 @@ export default {
   'units.remember': '<b>Nicht mehr fragen</b> — jede STL in diesen Einheiten lesen. Die Einstellungen bringen die Frage zurück.',
   'units.open': 'Öffnen',
 
-  // ---- Die Unterstützer-Karte -----------------------------------------------
-  'support.thanks': 'Danke, dass du 3dPPP nutzt!',
-  'support.card': 'Dieses Werkzeug stellt CNC Kitchen <b>völlig kostenlos</b> bereit. Wenn du mit dem Messen fertig bist: Schau doch mal im Shop vorbei, der es uns ermöglicht, so etwas zu bauen.',
-  'support.link.store': 'CNCKitchen.STORE besuchen',
-  'support.link.paypal': 'Trinkgeld über PayPal',
-  'support.link.kofi': 'Trinkgeld über Ko-fi',
-  'support.ask.title': 'Danke, dass du 3dPPP von CNC Kitchen nutzt!',
-  'support.ask': 'Dieses Werkzeug stellt CNC Kitchen <b>völlig kostenlos</b> bereit. Deine Datei ist unterwegs — schau doch mal im <store>Shop</store> vorbei, der es uns ermöglicht, so etwas weiter zu bauen.',
-  'support.ask.off': 'Eine Woche lang nicht mehr anzeigen',
-  'support.ask.close': 'Schließen & weiter',
+  // ---- Unterstützen, in der Statuszeile ----
+  'support.me': 'UNTERSTÜTZEN',
+  'support.text': '3dPPP ist kostenlos. Wenn es dir geholfen hat, freue ich mich über ein Trinkgeld.',
+  'support.paypal': 'Trinkgeld über PayPal',
+  'support.coffee': 'Spendier mir einen Kaffee',
 
   // ---- Impressum und Datenschutzerklärung -----------------------------------
   'imprint.title': "Über 3dPPP",

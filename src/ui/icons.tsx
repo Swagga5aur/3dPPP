@@ -8,7 +8,7 @@
 //   ink (currentColor)  what is there — the body, the sketch, the first piece
 //                       picked; it follows the key's text colour, so hover,
 //                       pressed and disabled need nothing of their own
-//   blue (--accent)     what the key does — the body a feature makes, the edge
+//   orange (--accent)   what the key does — the body a feature makes, the edge
 //                       it changes, the clicks a tool asks for, in order
 //   dashed              what goes or is only referred to — the half cut away,
 //                       the corner before the round, an axis
