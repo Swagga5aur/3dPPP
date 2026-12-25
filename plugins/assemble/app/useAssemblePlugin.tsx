@@ -5,6 +5,7 @@
 // panel — see src/plugins/api.ts for what each field of the runtime is.
 
 import { useEffect } from 'react'
+import { offeredPaint, useSurfacePaint } from '../../../src/app/surfacePaint'
 import type { PluginHost, PluginRuntime } from '../../../src/plugins/api'
 import { rigidApplyToPoints } from '../../../src/core/deviation/rigid'
 import type { Vec3 } from '../../../src/core/types'
@@ -38,11 +39,13 @@ export function useAssemblePlugin(host: PluginHost): PluginRuntime {
   }, [onAssemble, hasScan, scanBusy, pieces.length, host])
 
   // And again when it is come back to with the model painted or posed
-  // otherwise since and nothing cut that would be lost. Only on coming back:
-  // an undo here goes to the model as it was, and must not be overruled.
+  // otherwise since and nothing cut that would be lost, or when the colours
+  // of a file opened here have been read. Only then: an undo here goes to the
+  // model as it was, and must not be overruled.
+  const offered = useSurfacePaint((s) => offeredPaint(s.bySource)?.version ?? null)
   useEffect(() => {
     if (onAssemble && uncut() && paintIsNewer()) startFromModel(host)
-  }, [onAssemble, host])
+  }, [onAssemble, offered, host])
 
   useEffect(() => {
     const scene = assembleSceneOf(sceneRef.current)

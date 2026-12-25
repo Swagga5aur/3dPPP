@@ -13,7 +13,7 @@ import { markedTriangles, TrianglePaint } from '../../../src/paint/trianglePaint
 import { commitPaint } from './colorizeHistory'
 import { exportColours } from './exportColours'
 import { applyPlate, plateAgain } from './imagePlate'
-import { openInWorkspace, readScanColours } from './openColoured'
+import { mayBeColoured, openInWorkspace, readScanColours } from './openColoured'
 import { pairReach, painterAt, paintPairParts, spreadBare, takeView, wallTriangles } from './pictureProjection'
 import { addSpotAt, addWallDot, clickModel, endSpotHold, holdSpot } from './modelMarks'
 import { fillLimit, handColour, handLabel, MARK_FALLBACK, PAIR_COLOURS, partRadiusOf, SPOT_UNSET, useColorize, WALL_COLOUR } from '../state/colorizeStore'
@@ -81,16 +81,18 @@ export function useColorizePlugin(host: PluginHost): PluginRuntime {
 
   // The scan's paint, read off it the first time the workspace is opened on
   // it: its welded triangles in the order a pick counts them, and a copy of
-  // its vertices, which the viewport moves in place on an alignment.
+  // its vertices, which the viewport moves in place on an alignment. A 3MF's
+  // is read whichever workspace is open: the colours it may have are for the
+  // others too.
   useEffect(() => {
-    if (!onColorize || !hasScan || scanBusy || paint) return
+    if (!hasScan || scanBusy || paint || !(onColorize || mayBeColoured(host))) return
     const mesh = sceneRef.current?.scanMesh()
     if (!mesh) return
     const fresh = new TrianglePaint(new Float32Array(mesh.positions), mesh.indices.slice())
     fresh.prepare()
     useColorize.getState().attach(fresh)
-    // A plate made from a picture is painted from it as it is read; of a
-    // coloured 3MF's colours the panel asks.
+    // A plate made from a picture is painted from it as it is read, and a
+    // coloured 3MF in its own colours.
     if (!applyPlate(fresh)) void readScanColours(host, fresh)
   }, [onColorize, hasScan, scanBusy, triangles, paint, sceneRef, host])
 
@@ -134,11 +136,10 @@ export function useColorizePlugin(host: PluginHost): PluginRuntime {
     })
   }, [paint, palette, version, restored, sceneRef])
 
-  // The app draws a coloured file's colours on the scan itself. They show
-  // what the panel asks about; once answered, only the paint is to show, or
-  // a model started without colours would still wear them.
+  // The app draws a coloured file's colours on the scan itself. Once they are
+  // read only the paint is to show, or a model cleared would still wear them.
   const ownColours = useStore((s) => s.showScanColors)
-  const paintOnly = useColorize((s) => s.fileColours !== null && !s.fileAsk) && onColorize
+  const paintOnly = useColorize((s) => s.fileColours !== null) && onColorize
   useEffect(() => {
     sceneRef.current?.setScanColors(ownColours && !paintOnly)
   }, [ownColours, paintOnly, sceneRef])

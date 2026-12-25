@@ -45,6 +45,13 @@ function validate(raw: unknown): ColorizePart {
   return raw as ColorizePart
 }
 
+/** The paint that would be lost with the scan: none while the model wears
+ *  its file's colours as it was opened. */
+function work(): PaintSnapshot | null {
+  const { saved, palette, asOpened } = useColorize.getState()
+  return asOpened && asOpened.paint === saved && asOpened.palette === palette ? null : saved
+}
+
 export const colorizeSection: ProjectSection<ColorizePart> = {
   key: 'colorize',
   collect({ addMember }) {
@@ -78,11 +85,13 @@ export const colorizeSection: ProjectSection<ColorizePart> = {
     return () => useColorize.setState({ palette: part.palette.map((h) => h.toLowerCase()), plate: null, active: 0 })
   },
   async restore(part) {
+    // Saved bare, it opens bare, whatever colours the scan's file has.
+    useColorize.setState({ fileTake: false })
     useColorize.getState().restore(decoded.get(part) ?? null)
   },
   hasContent: (part) => part.paint !== undefined,
-  holdsWork: () => useColorize.getState().saved !== null,
-  holds: () => ({ paintedTriangles: useColorize.getState().saved?.paintedCount ?? 0 }),
+  holdsWork: () => work() !== null,
+  holds: () => ({ paintedTriangles: work()?.paintedCount ?? 0 }),
   // The colours are by triangle, and a scale moves the triangles without
   // changing them: the paint scales with the scan.
   scaleHolds: () => [],

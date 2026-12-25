@@ -14,7 +14,7 @@ import { InfoDot } from '../../../src/ui/InfoDot'
 import { BrushNumber, BrushSlider, FaceAngleNumber, FaceAngleSlider, MarkTools } from '../../../src/ui/MarkTools'
 import { ModelSlot } from '../../../src/ui/ModelSlot'
 import { SCAN_ACCEPT } from '../../../src/core/formats'
-import { keepFileColours, leaveFileColours, PICTURE_ACCEPT } from '../app/openColoured'
+import { PICTURE_ACCEPT, takeFileColours } from '../app/openColoured'
 import { ALIKE_SHARE_RANGE, PART_RADIUS_RANGE, PLATE_RANGE, POCKET_SHARE_RANGE, partRadiusOf, useColorize, type ColorizeTool, type ColourFormat } from '../state/colorizeStore'
 import { useT } from '../useT'
 import { PaletteRow } from './PaletteRow'
@@ -110,43 +110,18 @@ function PictureGroup({ busy, onAgain }: { busy: boolean; onAgain: () => void })
   )
 }
 
-/** The most of a file's colours shown before it is asked about. */
-const CHIPS = 24
-
-/** The scan came as a coloured 3MF: whether to keep its colours, asked as it
- *  is opened, and a way to take them later. */
-function FileColoursAsk({ ready }: { ready: boolean }) {
+/** The scan came as a coloured 3MF and does not wear its colours — cleared,
+ *  or opened otherwise from a project: a way to take them again. */
+function TakeFileColours({ ready, painted }: { ready: boolean; painted: boolean }) {
   const t = useT()
-  const file = useColorize((s) => s.fileColours)
-  const ask = useColorize((s) => s.fileAsk)
+  const has = useColorize((s) => s.fileColours !== null)
   const taken = useColorize((s) => s.fileColours !== null && s.plate?.picture === s.fileColours.key)
-  if (!file || taken) return null
-  if (!ask) {
-    return (
-      <div className="toolrow">
-        <button data-test="colorize-file-take" disabled={!ready} onClick={keepFileColours} title={t('colorize.file.take.title')}>
-          {t('colorize.file.take')}
-        </button>
-      </div>
-    )
-  }
+  if (!has || (taken && painted)) return null
   return (
-    <div className="colorize-choice" data-test="colorize-file-ask" role="group" aria-label={t('colorize.file.ask.aria')}>
-      <p>{t('colorize.file.ask', { n: file.colours.length })}</p>
-      <div className="colorize-file-chips" aria-hidden="true">
-        {file.colours.slice(0, CHIPS).map((h) => (
-          <span key={h} style={{ background: h }} />
-        ))}
-      </div>
-      <p className="hint">{t('colorize.file.ask.hint')}</p>
-      <div className="toolrow">
-        <button className="primary" data-test="colorize-file-keep" disabled={!ready} onClick={keepFileColours}>
-          {t('colorize.file.keep')}
-        </button>
-        <button data-test="colorize-file-fresh" onClick={leaveFileColours}>
-          {t('colorize.file.fresh')}
-        </button>
-      </div>
+    <div className="toolrow">
+      <button data-test="colorize-file-take" disabled={!ready} onClick={takeFileColours} title={t('colorize.file.take.title')}>
+        {t('colorize.file.take')}
+      </button>
     </div>
   )
 }
@@ -265,7 +240,7 @@ export function ColorizePanel({
             </InfoDot>
           </div>
 
-          <FileColoursAsk ready={ready} />
+          <TakeFileColours ready={ready} painted={painted} />
           <PaletteRow isPlate={isPlate} ready={ready} />
           {/* The browser's colour picker, behind a button that says what it
               does: the input itself is hidden under it, so a click on any

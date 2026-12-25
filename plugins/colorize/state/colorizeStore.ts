@@ -219,8 +219,13 @@ export interface ColorizeState {
   /** The colours the scan's file came in, a coloured 3MF's; null for none.
    *  How many of its triangles were found on the scan, how many not. */
   fileColours: (FileColours & { found: number; missed: number }) | null
-  /** The panel asks whether to keep them or to start bare. */
-  fileAsk: boolean
+  /** The scan is painted in its file's colours once they are read. Not so
+   *  for one whose paint is settled already: a project's, or one an undo
+   *  brought back. */
+  fileTake: boolean
+  /** The paint and the palette as the file's colours gave them on opening:
+   *  while they are these, nothing here would be lost with the scan. */
+  asOpened: { paint: PaintSnapshot | null; palette: readonly Hex[] } | null
   /** The format the painted scan is saved in. */
   exportFormat: ColourFormat
   /** A plate made from a picture: its size across (x), deep (y) and thick
@@ -389,7 +394,8 @@ export const useColorize = create<ColorizeState>((set, get) => ({
   pocketChoice: null,
   plateScan: null,
   fileColours: null,
-  fileAsk: false,
+  fileTake: true,
+  asOpened: null,
   exportFormat: '3mf',
   plateWidth: PLATE_DEFAULTS.width,
   plateDepth: PLATE_DEFAULTS.depth,
@@ -511,7 +517,7 @@ export const useColorize = create<ColorizeState>((set, get) => ({
     })),
   attach: (paint) =>
     set((s) => {
-      if (!paint) return { paint: null, saved: null, fileColours: null, fileAsk: false, version: s.version + 1 }
+      if (!paint) return { paint: null, saved: null, fileColours: null, fileTake: true, asOpened: null, version: s.version + 1 }
       // What waits for this paint is put back on it; a snapshot of another
       // mesh is let go.
       const waiting = s.pending ?? s.saved

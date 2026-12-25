@@ -6,6 +6,7 @@
 
 import type { ScanRulerPlugin } from '../../src/plugins/api'
 import { onScan } from '../../src/app/scanEvents'
+import { useHistory } from '../../src/state/historyStore'
 import { useMark } from '../../src/state/markStore'
 import { useColorize } from './state/colorizeStore'
 import { useColorizePlugin } from './app/useColorizePlugin'
@@ -56,9 +57,10 @@ const plugin: ScanRulerPlugin = {
   install() {
     registerColorizeHistory()
     registerProjectSection(colorizeSection)
-    // The colours are by triangle: a new scan starts bare, and so does another
-    // version of this one, whose triangles are not the ones painted. The
-    // workspace reads the paint of the scan afresh when it is next opened.
+    // The colours are by triangle: a new scan starts in its file's colours or
+    // bare, and so does another version of this one, whose triangles are not
+    // the ones painted — but for one an undo brings back, which has the paint
+    // it had then. The paint of the scan is read afresh.
     // A picture's pairs of points were picked on the scan that went.
     onScan({
       loaded: () => {
@@ -67,6 +69,7 @@ const plugin: ScanRulerPlugin = {
       },
       swapped: () => {
         useColorize.getState().attach(null)
+        if (useHistory.getState().restoring) useColorize.setState({ fileTake: false })
         forgetModel()
       },
     })

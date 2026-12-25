@@ -37,21 +37,6 @@
   margin: 0 0 6px;
 }
 
-/* The colours of a coloured 3MF, shown while it asks whether to keep them. */
-.colorize-file-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 6px;
-}
-
-.colorize-file-chips span {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
 /* The picture's colours, each group framed together; those left out faded
    and crossed. */
 .colorize-groups {

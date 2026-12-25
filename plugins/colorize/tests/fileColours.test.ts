@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildMeshFile } from '../../../src/core/exportMesh'
+import { buildPainted3mf } from '../../../src/core/painted3mf'
 import type { PluginHost } from '../../../src/plugins/api'
+import { clearHistory, useHistory } from '../../../src/state/historyStore'
+import { colorizeSection } from '../app/projectSection'
 import { captureColorize, joinColour, removeColour } from '../app/colorizeHistory'
 import { partPlateColour, setPlateColours, takePlateColour } from '../app/imagePlate'
-import { keepFileColours, leaveFileColours, readScanColours } from '../app/openColoured'
+import { readScanColours, takeFileColours } from '../app/openColoured'
 import { fileColours, suggestColours } from '../core/fileColours'
 import { matchColours } from '../core/importColours'
 import { TrianglePaint } from '../../../src/paint/trianglePaint'
@@ -62,20 +65,19 @@ describe('a model painted in its file’s colours', () => {
     const file = fileColours('file:test', Int32Array.from(RGB), mesh.positions, mesh.indices)!
     useColorize.getState().attach(null)
     useColorize.getState().attach(paint)
-    useColorize.setState({ platePicture: null, plate: null, fileColours: { ...file, found: 5, missed: 0 }, fileAsk: true })
+    useColorize.setState({ platePicture: null, plate: null, fileColours: { ...file, found: 5, missed: 0 } })
   })
 
-  it('is left bare till they are kept, and can take them later', () => {
-    leaveFileColours()
-    expect(useColorize.getState().fileAsk).toBe(false)
-    expect(paint.painted).toBe(false)
-    keepFileColours()
+  it('can take them again once cleared', () => {
+    takeFileColours()
+    paint.clear()
+    takeFileColours()
     expect(worn()).toEqual(['#dc0000', '#dc0000', '#b40000', '#0000dc', '#ffffff', null])
     expect(useColorize.getState().palette.length).toBe(4)
   })
 
   it('is painted in as many colours as asked, and back in all of them', () => {
-    keepFileColours()
+    takeFileColours()
     setPlateColours(3)
     expect(useColorize.getState().palette.length).toBe(3)
     expect(worn()[0]).toBe(worn()[2])
@@ -87,7 +89,7 @@ describe('a model painted in its file’s colours', () => {
   })
 
   it('keeps what was painted by hand as the number of colours changes', () => {
-    keepFileColours()
+    takeFileColours()
     useColorize.getState().addColour()
     const own = useColorize.getState().palette[4]
     paint.setNode(4, 5)
@@ -102,7 +104,7 @@ describe('a model painted in its file’s colours', () => {
   })
 
   it('has its shades joined, parted, left out and taken again', () => {
-    keepFileColours()
+    takeFileColours()
     joinColour(1, 0)
     expect(worn().slice(0, 3)).toEqual(['#dc0000', '#dc0000', '#dc0000'])
     partPlateColour(0)
@@ -116,7 +118,7 @@ describe('a model painted in its file’s colours', () => {
   })
 
   it('goes back with an undo', () => {
-    keepFileColours()
+    takeFileColours()
     const before = captureColorize()
     setPlateColours(2)
     useColorize.getState().restore(before.paint, before.palette, before.plate)
@@ -127,13 +129,57 @@ describe('a model painted in its file’s colours', () => {
   it('lets them go with the scan', () => {
     useColorize.getState().attach(null)
     expect(useColorize.getState().fileColours).toBeNull()
-    expect(useColorize.getState().fileAsk).toBe(false)
+    expect(useColorize.getState().fileTake).toBe(true)
   })
 })
 
 describe('the file of the scan', () => {
+  const coloured = (count = 4) => {
+    const many = row(Array.from({ length: count }, (_, i) => count - i))
+    const colours = Array.from({ length: count }, (_, i) => '#' + (0x102030 + i * 0x010305).toString(16))
+    const labels = Uint8Array.from({ length: count }, (_, i) => i + 1)
+    const { bytes } = buildPainted3mf([{ name: 'a', mesh: { ...many, labels }, offset: [0, 0, 0] }], colours, '#8b9099', null, 'a')
+    const paint = new TrianglePaint(many.positions, many.indices)
+    useColorize.getState().attach(null)
+    useColorize.getState().attach(paint)
+    return { paint, file: host('a.3mf', new Blob([bytes as BlobPart])), colours }
+  }
+
+  it('gives the model its colours as it opens, as no step of the history', async () => {
+    clearHistory()
+    const { paint, file, colours } = coloured()
+    await readScanColours(file, paint)
+    expect(useColorize.getState().palette).toEqual(colours)
+    expect([0, 1, 2, 3].map((t) => paint.node(t))).toEqual([1, 2, 3, 4])
+    expect(useColorize.getState().saved).not.toBeNull()
+    expect(useHistory.getState().past).toEqual([])
+    // Nothing done yet that opening another model would lose.
+    expect(colorizeSection.holdsWork!()).toBe(false)
+    useColorize.getState().setColour(0, '#123456')
+    expect(colorizeSection.holdsWork!()).toBe(true)
+  })
+
+  it('gives as many as a model is painted in when it has more', async () => {
+    const { paint, file } = coloured(80)
+    await readScanColours(file, paint)
+    expect(useColorize.getState().palette.length).toBe(64)
+    expect(paint.painted).toBe(true)
+  })
+
+  it('leaves a model bare that was saved bare, and one painted as it is', async () => {
+    const bare = coloured()
+    await colorizeSection.restore!({ palette: ['#ff0000'] }, {} as never)
+    await readScanColours(bare.file, bare.paint)
+    expect(bare.paint.painted).toBe(false)
+    expect(useColorize.getState().fileColours).not.toBeNull()
+    const own = coloured()
+    own.paint.setNode(0, 3)
+    await readScanColours(own.file, own.paint)
+    expect([0, 1].map((t) => own.paint.node(t))).toEqual([3, 0])
+  })
+
   const host = (name: string, file: Blob) => ({ sources: { current: { scan: { name, file }, reference: null, image: null } } }) as unknown as PluginHost
-  it('asks nothing when it is no 3MF, or one with no colours', async () => {
+  it('gives nothing when it is no 3MF, or one with no colours', async () => {
     const paint = new TrianglePaint(mesh.positions, mesh.indices)
     useColorize.getState().attach(null)
     useColorize.getState().attach(paint)
@@ -141,6 +187,6 @@ describe('the file of the scan', () => {
     const plain = buildMeshFile('3mf', [{ name: 'a', positions: mesh.positions, indices: mesh.indices }], null, 'a')!
     await readScanColours(host('a.3mf', new Blob([plain.bytes as BlobPart])), paint)
     expect(useColorize.getState().fileColours).toBeNull()
-    expect(useColorize.getState().fileAsk).toBe(false)
+    expect(paint.painted).toBe(false)
   })
 })

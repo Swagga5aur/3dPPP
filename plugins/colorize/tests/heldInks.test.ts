@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { captureColorize, joinColour, removeColour } from '../app/colorizeHistory'
 import { partPlateColour, setPlateColours, togglePlateLock } from '../app/imagePlate'
-import { keepFileColours } from '../app/openColoured'
+import { takeFileColours } from '../app/openColoured'
 import { fileColours } from '../core/fileColours'
 import { isLocked } from '../core/heldInks'
 import { TrianglePaint } from '../../../src/paint/trianglePaint'
@@ -24,8 +24,8 @@ describe('fewer colours, those settled by hand held', () => {
     useColorize.getState().attach(null)
     useColorize.getState().attach(paint)
     const file = fileColours('file:held', Int32Array.from(RGB), positions, indices)!
-    useColorize.setState({ platePicture: null, plate: null, fileColours: { ...file, found: 7, missed: 0 }, fileAsk: true })
-    keepFileColours()
+    useColorize.setState({ platePicture: null, plate: null, fileColours: { ...file, found: 7, missed: 0 } })
+    takeFileColours()
     expect(worn()).toEqual(HEX)
   })
 

@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- A coloured 3MF opens in its own colours, up to 64 of them, and Rig and
+  Assemble have them too, whichever tool it is opened in. Colourise no longer
+  asks first: change the colours there, or take them off with **Clear all**.
+  **Use the 3MF's colours** puts them back.
 - Rig: **Suggest joints** finds the limbs from the model's shape and puts
   joints down the middle of each, the same on both sides where the model is.
   **Limbs** asks for more or fewer. A joint dragged keeps its depth in the body

@@ -69,12 +69,7 @@ export default {
   'colorize.plate.part': 'Apart',
   'colorize.plate.part.title': 'Paint the colours joined into the one in hand each in its own again',
   'colorize.plate.out.title': 'A colour of the picture left out: click to paint it again',
-  /** A coloured 3MF opened: its own colours, and what becomes of them. */
-  'colorize.file.ask': { one: 'This 3MF is already painted, in 1 colour.', other: 'This 3MF is already painted, in {n} colours.' },
-  'colorize.file.ask.aria': 'The colours of the 3MF',
-  'colorize.file.ask.hint': 'Keep them, and you can set how many colours you have to print with: the closest are suggested and shown on the model.',
-  'colorize.file.keep': 'Keep the colours',
-  'colorize.file.fresh': 'Start without colours',
+  /** A coloured 3MF opened: its own colours, put back once taken off. */
   'colorize.file.take': 'Use the 3MF’s colours',
   'colorize.file.take.title': 'Paint the model in the colours of its file; what is painted on it now goes, till undone',
   /** The number of colours to paint the model in, beside its field; n is how many the file has. */

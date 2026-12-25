@@ -77,10 +77,12 @@ it, as one step of undo. From there it is a scan like any other: paint over
 it, keep it in a project, Export 3MF.
 
 **A coloured 3MF** — opened here, dropped on the window, or the scan already
-when the workspace is opened — asks whether to keep its colours or start
-without any (`app/openColoured.ts`). The colours are read from the scan's own
-file and found on its triangles (`core/importColours.ts`). Kept, they are the
-palette and the paint, and **Colours** brings them down to the number of
+when the workspace is opened, or opened in another one — is painted in its own
+colours at once (`app/openColoured.ts`), so Rig and Assemble have them too. The
+colours are read from the scan's own file and found on its triangles
+(`core/importColours.ts`). They are the palette and the paint: all of them, or
+the closest 64 to a file with more. That is how the model opens, not a step of
+undo. **Clear all** starts without them, and **Colours** brings them down to the number of
 filaments there are, by the same k-means as a picture's, each colour weighed
 by the surface it covers (`core/fileColours.ts`). The colours are always
 found in the file's, so going up again gives back what going down joined, but
@@ -89,10 +91,11 @@ wears another colour than its file's gives it. **Same colour**, **Apart** and
 − work as for a picture. For both, shades joined, colours locked with **Lock**
 and colours left out are held when **Colours** changes, and only what the
 others cover is gathered anew (`core/heldInks.ts`); there cannot be fewer
-than are held. Left bare, the model can still take the colours with
+than are held. Cleared, the model can take the colours again with
 **Use the 3MF's colours**. All of it is by undo step; a project keeps the
-paint and the palette. The app's own drawing of the file's colours shows only
-while it asks; after that the workspace shows the paint alone.
+paint and the palette, and one saved bare opens bare. The app's own drawing of
+the file's colours shows only till they are read; after that the workspace
+shows the paint alone.
 
 **Colour spots and walls** colour a model part by part, with no picture at
 all (`app/modelMarks.ts`). **Place colour spots** sets a spot with each click
