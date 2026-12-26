@@ -176,7 +176,7 @@ export const useAssemble = create<AssembleState>((set, get) => ({
     set({ ringStops: [...s.ringStops, v] })
   },
   closeRing: () => {
-    if (get().ringStops.length >= 3) set({ ringClosed: true })
+    if (get().ringStops.length >= 2) set({ ringClosed: true })
   },
   dropStop: () => {
     const s = get()

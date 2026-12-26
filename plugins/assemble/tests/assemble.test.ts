@@ -12,7 +12,8 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { cutByPlane, cutByRing, type Connectors } from '../core/cutSolid'
 import { faceRegions, insideFace, planeFace } from '../core/cutFace'
 import { fillLabels, meshVolume, openEdges, type PieceMesh } from '../core/pieceMesh'
-import { earClip, edgeGraph, ringThrough, splitByRing } from '../core/ringCut'
+import { closeRound } from '../core/closeRound'
+import { earClip, edgeGraph, openPath, splitByRing } from '../core/ringCut'
 import { buildPainted3mf } from '../../../src/core/painted3mf'
 
 let wasm: ManifoldToplevel
@@ -59,6 +60,12 @@ function tube(r: number, h: number, segs: number, rows: number): PieceMesh & { r
 }
 
 const vertexCount = (m: PieceMesh) => m.positions.length / 3
+/** The ring through the stops, closed round the back. */
+const ringOf = (m: PieceMesh, stops: number[], fold: Float32Array | null = null): number[] => {
+  const graph = edgeGraph(m.indices, vertexCount(m))
+  const drawn = openPath(m.positions, graph, stops)
+  return [...drawn, ...closeRound(m.positions, m.indices, graph, drawn, fold)!.slice(1, -1)]
+}
 /** The lowest and highest z of a piece. */
 const zRange = (m: PieceMesh) => {
   let lo = Infinity
@@ -82,10 +89,48 @@ describe('a ring cut', () => {
   it('follows the surface from stop to stop round the tube', () => {
     const t = tube(5, 20, 32, 11)
     const row = t.ringAt(4)
-    const ring = ringThrough(t.positions, edgeGraph(t.indices, vertexCount(t)), [row[0], row[11], row[22]])
-    expect(ring).not.toBeNull()
     // The shortest way round on the tube's wall is along the row itself.
-    expect(new Set(ring)).toEqual(new Set(row))
+    expect(new Set(ringOf(t, [row[0], row[11], row[22]]))).toEqual(new Set(row))
+  })
+
+  it('closes round the back from points on the front alone', () => {
+    const t = tube(5, 20, 32, 41)
+    const row = t.ringAt(16)
+    // An eighth of the way round, a quarter, about half, and nearly all of it.
+    for (const stops of [[0, 4], [0, 4, 8], [0, 8, 15], [0, 9, 18], [0, 10, 20, 30]]) {
+      const ring = ringOf(t, stops.map((i) => row[i]))
+      expect(new Set(ring)).toEqual(new Set(row))
+      const split = splitByRing(t, ring)
+      for (const piece of [split.forward, split.backward]) expect(openEdges(piece.indices, vertexCount(piece))).toBe(0)
+    }
+  })
+
+  it('closes round the back of a limb that thins and leans', () => {
+    const t = tube(5, 40, 32, 81)
+    const row = t.ringAt(40)
+    for (let i = 0; i < t.positions.length; i += 3) {
+      const z = t.positions[i + 2]
+      const k = 1 - z / 60
+      t.positions[i] = t.positions[i] * k + z * 0.4
+      t.positions[i + 1] *= k
+    }
+    for (const stops of [[0, 5], [12, 16, 20], [20, 24, 28]]) {
+      const split = splitByRing(t, ringOf(t, stops.map((i) => row[i])))
+      // Round the limb, not round a patch of its front: an end in each piece.
+      const ranges = [zRange(split.forward), zRange(split.backward)].sort((a, b) => a[0] - b[0])
+      expect(ranges[0][1]).toBeLessThan(32)
+      expect(ranges[1][0]).toBeGreaterThan(8)
+    }
+  })
+
+  it('keeps to a groove round the back', () => {
+    const t = tube(5, 20, 32, 41)
+    const row = t.ringAt(18)
+    const fold = new Float32Array(vertexCount(t))
+    for (const v of row) fold[v] = 1
+    // Points a little off the groove: it is found for the rest of the way.
+    const ring = ringOf(t, [t.ringAt(17)[0], t.ringAt(17)[6]], fold)
+    expect(ring.filter((v) => row.includes(v)).length).toBeGreaterThan(20)
   })
 
   it('parts the tube in two closed pieces, the paint carried and the cap coloured from round it', () => {

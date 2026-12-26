@@ -66,7 +66,7 @@ export function clickAt(host: PluginHost, x: number, y: number): boolean {
       vertex = v
     }
   }
-  if (s.ringStops.length >= 3) {
+  if (s.ringStops.length >= 2) {
     const first = s.ringStops[0]
     const a = scene.toScreen([positions[first * 3], positions[first * 3 + 1], positions[first * 3 + 2]])
     if (Math.hypot(a.x - x, a.y - y) < CLOSE_PIXELS || vertex === first) {
@@ -106,6 +106,7 @@ export function previewOf(): CutPreview | null {
       face,
       ring: null,
       ringClosed: false,
+      back: null,
       stops: null,
       cap: null,
       connectors,
@@ -121,6 +122,7 @@ export function previewOf(): CutPreview | null {
     face,
     ring: ring ? pointsOf(piece.mesh.positions, ring.path) : null,
     ringClosed: ring?.closed ?? false,
+    back: ring?.back && !ring.closed ? pointsOf(piece.mesh.positions, ring.back) : null,
     stops: pointsOf(piece.mesh.positions, s.ringStops),
     cap: ring?.cap?.triangles ?? null,
     connectors,

@@ -6,10 +6,12 @@
 // of thousands of triangles, and the face is asked for on every render.
 
 import type { Vec3 } from '../../../src/core/types'
+import { SeamField } from '../../../src/paint/seams'
+import { closeRound, vertexFolds } from '../core/closeRound'
 import { facePoint, planeFace, ringFace, type CutFace } from '../core/cutFace'
 import { FLEX_SIZE, fitJoint, type FlexPlace } from '../core/flexJoint'
 import type { PieceMesh } from '../core/pieceMesh'
-import { edgeGraph, openPath, ringCap, ringThrough, type EdgeGraph, type RingCap } from '../core/ringCut'
+import { edgeGraph, openPath, ringCap, type EdgeGraph, type RingCap } from '../core/ringCut'
 import { planeNormal, useAssemble, type Piece } from '../state/assembleStore'
 
 export function selectedPiece(): Piece | null {
@@ -69,6 +71,24 @@ export function graphOf(mesh: PieceMesh): EdgeGraph {
   return g
 }
 
+/** The radius of the grooves a ring's closing keeps to, as a share of the
+ *  piece's size: what Colourise tells parts apart by. */
+const GROOVE_SHARE = 1 / 25
+
+const folds = new WeakMap<PieceMesh, Float32Array>()
+
+/** How far the piece folds inward at each vertex. */
+function foldsOf(mesh: PieceMesh): Float32Array {
+  let f = folds.get(mesh)
+  if (!f) {
+    const { min, max } = boxOf(mesh)
+    const radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * GROOVE_SHARE
+    f = vertexFolds(mesh.indices, mesh.positions.length / 3, new SeamField(mesh.positions, mesh.indices).folds(radius))
+    folds.set(mesh, f)
+  }
+  return f
+}
+
 /** The plane in hand through the selected piece. */
 export function planeInHand(): { origin: Vec3; normal: Vec3 } | null {
   const s = useAssemble.getState()
@@ -79,26 +99,39 @@ export function planeInHand(): { origin: Vec3; normal: Vec3 } | null {
   return { origin: [c[0] + s.planeShift * normal[0], c[1] + s.planeShift * normal[1], c[2] + s.planeShift * normal[2]], normal }
 }
 
-let ringKept: { mesh: PieceMesh; stops: readonly number[]; closed: boolean; path: number[]; cap: RingCap | null } | null = null
+interface RingInHand {
+  mesh: PieceMesh
+  stops: readonly number[]
+  closed: boolean
+  path: number[]
+  /** The way back from the last stop to the first, both included, from two
+   *  stops on: shown before the ring is closed. */
+  back: number[] | null
+  cap: RingCap | null
+}
+
+let ringKept: RingInHand | null = null
 
 /** The ring drawn so far along the selected piece's surface: its vertices in
- *  order — closed, the way back to the first stop included — and, once
- *  closed, the surface that will close the cut. */
-export function ringInHand(): { path: number[]; closed: boolean; cap: RingCap | null; mesh: PieceMesh } | null {
+ *  order — closed, the way back to the first stop round the other side
+ *  included — and, once closed, the surface that will close the cut. */
+export function ringInHand(): RingInHand | null {
   const s = useAssemble.getState()
   const piece = selectedPiece()
   if (s.tool !== 'ring' || !piece || s.ringStops.length === 0) return null
-  if (ringKept && ringKept.mesh === piece.mesh && ringKept.stops === s.ringStops && ringKept.closed === s.ringClosed) return ringKept
+  const same = ringKept && ringKept.mesh === piece.mesh && ringKept.stops === s.ringStops ? ringKept : null
+  if (same && same.closed === s.ringClosed) return same
+  const { positions, indices } = piece.mesh
   const g = graphOf(piece.mesh)
-  let path: number[]
+  let path = openPath(positions, g, s.ringStops)
+  // The way back shown is the one taken: not looked for again on closing.
+  const back = same ? same.back : s.ringStops.length >= 2 ? closeRound(positions, indices, g, path, foldsOf(piece.mesh)) : null
   let cap: RingCap | null = null
   if (s.ringClosed) {
-    path = ringThrough(piece.mesh.positions, g, s.ringStops) ?? []
-    if (path.length >= 3) cap = ringCap(piece.mesh.positions, path)
-  } else {
-    path = openPath(piece.mesh.positions, g, s.ringStops)
+    path = back ? [...path, ...back.slice(1, -1)] : []
+    if (path.length >= 3) cap = ringCap(positions, path)
   }
-  ringKept = { mesh: piece.mesh, stops: s.ringStops, closed: s.ringClosed, path, cap }
+  ringKept = { mesh: piece.mesh, stops: s.ringStops, closed: s.ringClosed, path, back, cap }
   return ringKept
 }
 

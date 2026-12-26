@@ -341,7 +341,7 @@ function RingFields({ busy }: { busy: boolean }) {
       </p>
       <div className="assemble-row">
         {!s.ringClosed && (
-          <button data-test="assemble-ring-close" disabled={busy || s.ringStops.length < 3} onClick={s.closeRing}>
+          <button data-test="assemble-ring-close" disabled={busy || s.ringStops.length < 2} onClick={s.closeRing} title={t('assemble.ring.close.title')}>
             {t('assemble.ring.close')}
           </button>
         )}

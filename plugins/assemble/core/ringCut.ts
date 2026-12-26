@@ -128,23 +128,8 @@ export function edgePath(positions: Float32Array, graph: EdgeGraph, from: number
   return path.reverse()
 }
 
-/** The ring through the stops, in order and back to the first: each stop
- *  joined to the next by the shortest way. Null when two stops are not
- *  joined at all — on pieces apart. */
-export function ringThrough(positions: Float32Array, graph: EdgeGraph, stops: readonly number[]): number[] | null {
-  if (stops.length < 3) return null
-  const ring: number[] = []
-  for (let i = 0; i < stops.length; i++) {
-    const path = edgePath(positions, graph, stops[i], stops[(i + 1) % stops.length])
-    if (!path) return null
-    // Each leg's last vertex is the next leg's first.
-    for (let k = 0; k + 1 < path.length; k++) ring.push(path[k])
-  }
-  return ring
-}
-
-/** The stretch of the ring from one stop to the next, for drawing a ring
- *  not yet closed. */
+/** The stretch of the ring drawn: each stop joined to the next by the
+ *  shortest way, the last not yet to the first (core/closeRound.ts). */
 export function openPath(positions: Float32Array, graph: EdgeGraph, stops: readonly number[]): number[] {
   const out: number[] = []
   for (let i = 0; i + 1 < stops.length; i++) {

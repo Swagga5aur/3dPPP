@@ -32,8 +32,11 @@ Each cut, and taking the model in, is one step of the undo history.
   the shoulder, a tail at its root — and nowhere else, where a flat cut would
   go through the whole model. The ring runs from click to click along the
   mesh's own edges by the shortest way over the surface, so no triangle is
-  cut: each lies wholly on one side. Click the first point again, or **Close
-  ring**, to close it. Both sides are closed with the same surface spanning
+  cut: each lies wholly on one side. A few points along the front are enough:
+  from two on, a faint line shows how the ring closes round the back, and
+  **Close it round**, or a click on the first point, takes it
+  (`core/closeRound.ts`). That way does not cross the front of the limb, keeps
+  level with what is drawn, and follows a groove where there is one. Both sides are closed with the same surface spanning
   the ring, triangulated in the plane that fits the ring best and lifted back
   onto the ring's own points, once facing each way, so the two pieces meet
   face to face. A ring that crosses itself, or leaves the surface, is

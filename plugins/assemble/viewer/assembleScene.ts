@@ -47,6 +47,8 @@ export interface CutPreview {
   /** The ring drawn so far, as points; and whether it is closed. */
   ring: Float32Array | null
   ringClosed: boolean
+  /** The way it would be closed, as points, while it is not. */
+  back: Float32Array | null
   /** The stops clicked, as points. */
   stops: Float32Array | null
   /** The cap, as triangles over the ring's points. */
@@ -356,6 +358,13 @@ export class AssembleScene {
       const line = p.ringClosed
         ? new THREE.LineLoop(g, over(new THREE.LineBasicMaterial({ color: RING_COLOUR })))
         : new THREE.Line(g, over(new THREE.LineBasicMaterial({ color: RING_COLOUR })))
+      line.renderOrder = 6
+      this.preview.add(line)
+    }
+    if (p.back && p.back.length >= 6) {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(p.back, 3))
+      const line = new THREE.Line(g, over(new THREE.LineBasicMaterial({ color: RING_COLOUR, opacity: 0.45 })))
       line.renderOrder = 6
       this.preview.add(line)
     }

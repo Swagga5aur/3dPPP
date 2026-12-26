@@ -457,6 +457,19 @@ export class SeamField {
     return field
   }
 
+  /** How far each triangle folds inward, at the seam's measure: 1 for a
+   *  groove of this radius, CREASE_FOLD at an inward crease, 0 where it is
+   *  flat or bulges out. */
+  folds(radius: number): Float32Array {
+    const k = this.curvature(radius)
+    const out = new Float32Array(this.triangles)
+    for (let t = 0; t < this.triangles; t++) {
+      const creased = this.crease[t * 3] || this.crease[t * 3 + 1] || this.crease[t * 3 + 2]
+      out[t] = creased ? CREASE_FOLD : Math.max(0, k[t] * radius)
+    }
+    return out
+  }
+
   /** A wall through the triangles `through`, in order: from each to the
    *  next along the way that keeps most to the grooves — a step there as
    *  much cheaper as it folds, so a few dots are enough and the wall runs
@@ -466,14 +479,10 @@ export class SeamField {
    *  round the back of a wrist whose front the dots lie along — kept off
    *  the stretch already drawn. The triangles, each once. */
   wall(through: readonly number[], radius: number, ring = false): number[] {
-    const k = this.curvature(radius)
+    const fold = this.folds(radius)
     const nb = this.neighbours
     const m = this.middles
     const n = this.triangles
-    const foldOf = (t: number) => {
-      for (let e = 0; e < 3; e++) if (this.crease[t * 3 + e]) return CREASE_FOLD
-      return Math.max(0, k[t] * radius)
-    }
     const on = new Uint8Array(n)
     const path: number[] = []
     const join = (from: number, to: number, blocked: Uint8Array | null) => {
@@ -490,7 +499,7 @@ export class SeamField {
           const u = nb[t * 3 + e]
           if (u < 0 || (blocked && blocked[u] && u !== to)) continue
           const gap = Math.hypot(m[u * 3] - m[t * 3], m[u * 3 + 1] - m[t * 3 + 1], m[u * 3 + 2] - m[t * 3 + 2])
-          const d = dist[t] + gap / (1 + WALL_GROOVE * foldOf(u))
+          const d = dist[t] + gap / (1 + WALL_GROOVE * fold[u])
           if (d >= dist[u]) continue
           dist[u] = d
           back[u] = t
