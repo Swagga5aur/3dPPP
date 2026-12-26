@@ -24,6 +24,14 @@
   The rings may be as thin as wanted; the panel gives the suggested minimum.
 - Assemble: **Turn** chooses which way a flexible joint swings, from side to
   side, up and down or between. A blue fan shows it.
+- Assemble: a flexible joint comes in three styles. Beside the linked **Rings**
+  there are two hinges, a tongue on one piece in a slot of the other: the **Cone
+  hinge** holds it between two cones and needs less height, the **Pin
+  hinge** by a pin right through it. Both swing up and down, reach down to the
+  bed and need no supports on a cut that stands on it. Their gap starts at
+  0.4 mm, that of the rings at 0.7 mm.
+- Assemble: **Cut goes at the joint's** start, middle or end chooses which piece
+  a flexible joint lies in, or half in each. The cut stays where it was drawn.
 - Rig: **Suggest joints** finds the limbs from the model's shape and puts
   joints down the middle of each, the same on both sides where the model is.
   **Limbs** asks for more or fewer. A joint dragged keeps its depth in the body

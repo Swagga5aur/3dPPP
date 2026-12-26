@@ -7,11 +7,11 @@
 
 import type { PluginHost } from '../../../src/plugins/api'
 import { facePoint, insideFace, onFace } from '../core/cutFace'
-import { jointFrame, jointRings } from '../core/flexJoint'
+import { jointFrame, jointPivot, jointRings } from '../core/flexJoint'
 import { useAssemble } from '../state/assembleStore'
 import { assembleSceneOf, type CutPreview } from '../viewer/assembleScene'
 import { msg } from '../words'
-import { boxOf, faceInHand, flexRoomInHand, middleOf, planeInHand, ringInHand, selectedPiece } from './cutInHand'
+import { boxOf, faceInHand, flexGapInHand, flexRoomInHand, middleOf, planeInHand, ringInHand, selectedPiece } from './cutInHand'
 
 /** A click this near the ring's first stop, in pixels, closes it. */
 const CLOSE_PIXELS = 14
@@ -94,11 +94,13 @@ export function previewOf(): CutPreview | null {
   const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2])
   const flexible = s.connKind === 'flex'
   const room = flexRoomInHand()
-  const both = face && room ? jointRings(room.place, face.normal, s.flexGap) : null
+  const both = face && room ? jointRings(room.place, face.normal, flexGapInHand()) : null
   const rings = both ? [both.minus, both.plus] : []
+  const frame = face && room ? jointFrame(face.normal, room.place.turn) : null
+  const hinge = s.flexStyle !== 'rings'
   const swing =
-    face && room && both
-      ? { at: both.plus.at, ...jointFrame(face.normal, room.place.turn), bend: s.flexBend, length: Math.max(3 * both.plus.R, size * 0.1) }
+    room && both && frame
+      ? { at: jointPivot(room.place, face!.normal, flexGapInHand()), x: frame.x, y: hinge ? frame.z : frame.y, bend: s.flexBend, length: Math.max(3 * Math.max(both.minus.R, both.plus.R), size * 0.1) }
       : null
   const connectors = face && !flexible ? s.connectors.map((c) => ({ point: facePoint(face, c.x, c.y), ok: insideFace(face, c.x, c.y) })) : []
   const connector = face && !flexible ? { shape: s.connShape, size: s.connSize, depth: s.connDepth, axis: face.normal } : null

@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import type { Message } from '../../../src/i18n'
 import type { Vec3 } from '../../../src/core/types'
-import type { JointRing } from '../core/flexJoint'
+import type { FlexSpan, FlexStyle, JointRing } from '../core/flexJoint'
 import type { PieceMesh } from '../core/pieceMesh'
 
 /** A piece's ring of a flexible joint; the piece it is linked to has one of
@@ -49,7 +49,7 @@ export const CONNECTOR_DEFAULTS = { size: 4, depth: 5, clearance: 0.15 } as cons
 export const CONNECTOR_RANGE = { size: { min: 0.5, max: 100 }, depth: { min: 0.5, max: 200 }, clearance: { min: 0, max: 5 } } as const
 /** A flexible joint: the air between its parts, mm — as printed-in-place
  *  toys have it — and how far it swings each way, degrees. */
-export const FLEX_DEFAULTS = { gap: 0.7, bend: 20, turn: 0 } as const
+export const FLEX_DEFAULTS = { bend: 20, turn: 0 } as const
 export const FLEX_RANGE = { gap: { min: 0.2, max: 3 }, bend: { min: 5, max: 40 }, turn: { min: -90, max: 90 } } as const
 export const TILT_RANGE = 90
 
@@ -91,9 +91,14 @@ interface AssembleState {
   connClearance: number
   /** The peg stands on the cut's + side, or its −. */
   pegOnPlus: boolean
+  /** How a flexible joint is held together. */
+  flexStyle: FlexStyle
+  /** Where along the joint the cut goes, or null for as is usual for it. */
+  flexSpan: FlexSpan | null
   /** A flexible joint's rings: how thick, mm, or null for as thick as fits. */
   flexSize: number | null
-  flexGap: number
+  /** Null for as is usual for the style. */
+  flexGap: number | null
   flexBend: number
   /** How far the joint is turned about the cut's direction, degrees: which
    *  way it swings. */
@@ -111,7 +116,7 @@ interface AssembleState {
   setTool(tool: AssembleTool): void
   select(id: number | null): void
   setPlane(patch: Partial<Pick<AssembleState, 'planeAxis' | 'planeTiltA' | 'planeTiltB' | 'planeShift'>>): void
-  setConnector(patch: Partial<Pick<AssembleState, 'connKind' | 'connShape' | 'connSize' | 'connDepth' | 'connClearance' | 'pegOnPlus' | 'capColour' | 'flexSize' | 'flexGap' | 'flexBend' | 'flexTurn'>>): void
+  setConnector(patch: Partial<Pick<AssembleState, 'connKind' | 'connShape' | 'connSize' | 'connDepth' | 'connClearance' | 'pegOnPlus' | 'capColour' | 'flexStyle' | 'flexSpan' | 'flexSize' | 'flexGap' | 'flexBend' | 'flexTurn'>>): void
   setPlacing(on: boolean): void
   setExplode(v: number): void
   addStop(v: number): void
@@ -150,8 +155,10 @@ export const useAssemble = create<AssembleState>((set, get) => ({
   connDepth: CONNECTOR_DEFAULTS.depth,
   connClearance: CONNECTOR_DEFAULTS.clearance,
   pegOnPlus: false,
+  flexStyle: 'rings',
+  flexSpan: null,
   flexSize: null,
-  flexGap: FLEX_DEFAULTS.gap,
+  flexGap: null,
   flexBend: FLEX_DEFAULTS.bend,
   flexTurn: FLEX_DEFAULTS.turn,
   capColour: 'around',

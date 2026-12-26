@@ -43,6 +43,7 @@ export function scaledPiece<T extends Scalable>(piece: T, f: number, c: Vec3): T
     at: [c[0] + (r.at[0] - c[0]) * f, c[1] + (r.at[1] - c[1]) * f, c[2] + (r.at[2] - c[2]) * f] as Vec3,
     R: r.R * f,
     r: r.r * f,
+    ...(r.rod ? { rod: [r.rod[0] * f, r.rod[1] * f] as [number, number] } : {}),
   }))
   return { ...piece, mesh: { ...piece.mesh, positions }, rings }
 }

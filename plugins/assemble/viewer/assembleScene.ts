@@ -456,11 +456,21 @@ export class AssembleScene {
       this.preview.add(fan)
     }
     for (const ring of p.rings) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(ring.R, ring.r, 16, 48), over(new THREE.MeshBasicMaterial({ color: p.room?.fits === false ? BAD_COLOUR : OK_COLOUR, opacity: 0.55 })))
-      m.position.set(...ring.at)
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...ring.axis))
-      m.renderOrder = 8
-      this.preview.add(m)
+      const paint = over(new THREE.MeshBasicMaterial({ color: p.room?.fits === false ? BAD_COLOUR : OK_COLOUR, opacity: 0.55 }))
+      const part = new THREE.Group()
+      if (ring.rod) {
+        const [near, far] = ring.rod
+        const ends = near === 0 ? [[2 * far, 0]] : [[far - near, (near + far) / 2], [far - near, -(near + far) / 2]]
+        for (const [length, z] of ends) {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(ring.r, ring.r, length, 32).rotateX(Math.PI / 2), paint)
+          m.position.z = z
+          part.add(m)
+        }
+      } else part.add(new THREE.Mesh(new THREE.TorusGeometry(ring.R, ring.r, 16, 48), paint))
+      for (const m of part.children) m.renderOrder = 8
+      part.position.set(...ring.at)
+      part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...ring.axis))
+      this.preview.add(part)
     }
     if (p.connector) {
       const { shape, size, depth, axis } = p.connector

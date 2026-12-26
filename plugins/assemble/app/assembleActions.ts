@@ -20,7 +20,7 @@ import { commitPieces } from './assembleHistory'
 import { jointName, linkedGroups, merged } from '../core/linked'
 import type { Flex, JointRing } from '../core/flexJoint'
 import { footOf, scaledPiece, SCALE_RANGE } from '../core/scalePieces'
-import { boxOf, boxOfAll, connectorPoints, faceInHand, flexInHand, planeInHand, ringInHand, sameShape, selectedPiece } from './cutInHand'
+import { boxOf, boxOfAll, connectorPoints, faceInHand, flexGapInHand, flexInHand, planeInHand, ringInHand, sameShape, selectedPiece } from './cutInHand'
 
 /** The model taken in as the one piece to cut: the scan as Colourise painted
  *  it or Rig posed it, when they did, else the scan bare. */
@@ -107,7 +107,7 @@ function connectorsInHand(axis: Vec3): Connectors | null {
 /** The flexible joint in hand, as the cut makes it. */
 function flexJointInHand(axis: Vec3): Flex | null {
   const s = useAssemble.getState()
-  return s.connKind === 'flex' ? { tries: flexInHand(), gap: s.flexGap, bend: s.flexBend, axis } : null
+  return s.connKind === 'flex' ? { tries: flexInHand(), gap: flexGapInHand(), bend: s.flexBend, axis } : null
 }
 
 /** A connector in the middle of each area of the face that has room for
@@ -139,7 +139,7 @@ export async function makeCut(host: PluginHost): Promise<void> {
   const client = host.clientRef.current
   if (!piece || !client || s.busy || !s.tool) return
   let req: CutRequest
-  const held: JointRing[] = piece.rings.map(({ at, axis, R, r }) => ({ at, axis, R, r }))
+  const held: JointRing[] = piece.rings.map(({ at, axis, R, r, rod }) => ({ at, axis, R, r, ...(rod ? { rod } : {}) }))
   const capLabel = s.palette ? s.capColour : 'around'
   if (s.tool === 'plane') {
     const plane = planeInHand()

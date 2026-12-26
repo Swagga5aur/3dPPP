@@ -113,6 +113,33 @@ rings do not fit inside the piece, or that would cut a part of it loose, is
 refused; so is a later cut through a joint already made, or one that would
 hollow it out (`held` in `core/protocol.ts`).
 
+**Cut goes at the joint's** start, middle or end says which piece the joint lies
+in (`FlexSpan`): past the cut, half on each side, or before it. The cut and its
+gap stay where they were drawn. The rings start out in the middle and the hinges
+at the start. Rings moved past the cut have a longer fin; a hinge in the middle
+has the line it swings about on the cut itself, its slot's sides standing in
+pockets of the other piece. At the end it is the start's joint, made from the
+other side.
+
+The gap starts at 0.7 mm for rings and 0.4 mm for hinges (`usualGap`); one typed
+in is kept for every style.
+
+### The hinges
+
+**Cone hinge** and **Pin hinge** are the joint's other styles
+(`core/hinge.ts`): a tongue on the − piece in a slot of the + piece, held
+about a level line by a cone from either side or by a pin through it. They
+swing up and down where the rings swing from side to side; **Turn** turns them
+as it does the rings. The tongue runs down to the bed, and out of the top only
+where too little is left to close the slot over it: only the slot's width has to be bridged, by the pin and by the slot's top. Its nose falls
+back above and below by the bend, so the slot's back is one flat wall. They go
+in the middle of the face, where the lean of the cut faces opens them least.
+
+All measures are shares of the **Thickness** and the **Gap** (`hingeShape`), so
+the button that scales the model finds the size at which they fit. What holds
+the hinge is kept as the rings are, for the cuts after it: the tongue's eye as
+a ring, the cones or the pin as a rod (`JointRing.rod`).
+
 ## The colours
 
 Colourise lends its paint through `offerPaint` (`src/app/surfacePaint.ts`):
@@ -140,4 +167,6 @@ face's outline and a place inside it; the pieces as one 3MF.
 `tests/flexJoint.test.ts` cuts a bar with a flexible joint: air all round it,
 at rest and swung as far as asked; caught whichever way it is pulled; flat on
 the bed; a chain of joints; a slanted, a flat-lying and a ring cut; linked
-pieces kept together in a file.
+pieces kept together in a file. `tests/hinge.test.ts` does the same for the two
+hinges, in several sizes, gaps, bends and turns, and `tests/jointSpan.test.ts` for
+every style with the cut at its start, middle and end.

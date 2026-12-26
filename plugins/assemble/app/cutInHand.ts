@@ -10,7 +10,7 @@ import { SeamField } from '../../../src/paint/seams'
 import { closeRound, vertexFolds } from '../core/closeRound'
 import { facePoint, planeFace, ringFace, type CutFace } from '../core/cutFace'
 import { WindingTree } from '../../../src/core/deviation/winding'
-import { FLEX_SIZE, fitJoint, jointRoom, ringsInside, type FlexPlace, type Inside, type JointRoom } from '../core/flexJoint'
+import { FLEX_SIZE, fitJoint, jointRoom, ringsInside, usualGap, usualSpan, type FlexPlace, type FlexSpan, type Inside, type JointRoom } from '../core/flexJoint'
 import type { PieceMesh } from '../core/pieceMesh'
 import { edgeGraph, openPath, ringCap, type EdgeGraph, type RingCap } from '../core/ringCut'
 import { boxRound } from '../core/scalePieces'
@@ -195,6 +195,18 @@ export function faceInHand(): CutFace | null {
   return face
 }
 
+/** Where along the joint in hand the cut goes. */
+export function flexSpanInHand(): FlexSpan {
+  const { flexSpan, flexStyle } = useAssemble.getState()
+  return flexSpan ?? usualSpan(flexStyle)
+}
+
+/** The gap of the joint in hand. */
+export function flexGapInHand(): number {
+  const { flexGap, flexStyle } = useAssemble.getState()
+  return flexGap ?? usualGap(flexStyle)
+}
+
 let flexKept: { key: unknown[]; tries: FlexPlace[] } | null = null
 
 /** Where the flexible joint in hand may go, best first — where it was put, or
@@ -203,11 +215,12 @@ export function flexInHand(): FlexPlace[] {
   const s = useAssemble.getState()
   const face = s.connKind === 'flex' ? faceInHand() : null
   if (!face) return []
-  const key = [face, s.connectors, s.flexSize, s.flexGap, s.flexTurn]
+  const key = [face, s.connectors, s.flexStyle, s.flexSpan, s.flexSize, s.flexGap, s.flexTurn]
   if (flexKept && flexKept.key.every((k, i) => k === key[i])) return flexKept.tries
   const piece = selectedPiece()!
   // Those whose rings stand out of the piece past the cut are none.
-  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize, s.flexTurn, (p) => ringsInside(insideOf(piece.mesh), p, face.normal, s.flexGap))
+  const gap = flexGapInHand()
+  const tries = fitJoint(face, gap, s.connectors[0] ?? null, s.flexSize, s.flexTurn, (p) => ringsInside(insideOf(piece.mesh), p, face.normal, gap), s.flexStyle, flexSpanInHand())
   flexKept = { key, tries }
   return tries
 }
@@ -223,7 +236,7 @@ export function flexRoomInHand(): JointRoom | null {
   // The places tried are a new list whenever the joint or the face changes.
   const tries = flexInHand()
   if (!roomKept || roomKept.tries !== tries || roomKept.face !== face) {
-    roomKept = { tries, face, room: jointRoom(face, insideOf(selectedPiece()!.mesh), s.flexGap, s.connectors[0] ?? null, s.flexSize, tries[0] ?? null, s.flexTurn) }
+    roomKept = { tries, face, room: jointRoom(face, insideOf(selectedPiece()!.mesh), flexGapInHand(), s.connectors[0] ?? null, s.flexSize, tries[0] ?? null, s.flexTurn, s.flexStyle, flexSpanInHand()) }
   }
   return roomKept.room
 }

@@ -13,13 +13,15 @@ import { offeredPaint, useSurfacePaint } from '../../../src/app/surfacePaint'
 import { useLength } from '../../../src/app/useUnits'
 import { percentOf, scaleTo } from '../app/assembleActions'
 import { insideFace } from '../core/cutFace'
-import { FLEX_SIZE, type JointRoom } from '../core/flexJoint'
+import { FLEX_SIZE, type FlexSpan, type FlexStyle, type JointRoom } from '../core/flexJoint'
 import { SCALE_RANGE } from '../core/scalePieces'
-import { boxOfAll, faceInHand, flexInHand, flexRoomInHand, flexSizeShown, reachAlong, selectedPiece } from '../app/cutInHand'
+import { boxOfAll, faceInHand, flexGapInHand, flexInHand, flexRoomInHand, flexSizeShown, flexSpanInHand, reachAlong, selectedPiece } from '../app/cutInHand'
 import { CONNECTOR_RANGE, DOWEL_TINT, FLEX_RANGE, PIECE_TINTS, planeNormal, TILT_RANGE, useAssemble, type PlaneAxis } from '../state/assembleStore'
 import { useT } from '../useT'
 
 const AXES: PlaneAxis[] = ['x', 'y', 'z']
+const STYLES: FlexStyle[] = ['rings', 'cone', 'pin']
+const SPANS: FlexSpan[] = ['start', 'middle', 'end']
 
 export function AssemblePanel({
   onOpenScan,
@@ -50,6 +52,8 @@ export function AssemblePanel({
   const onFace = face ? s.connectors.filter((c) => insideFace(face, c.x, c.y)).length : 0
   const offFace = s.connectors.length - onFace
   const flexible = s.connKind === 'flex'
+  const hinge = s.flexStyle !== 'rings'
+  const span = flexSpanInHand()
   const flexFits = flexible && flexInHand().length > 0
   const room = flexible ? flexRoomInHand() : null
 
@@ -178,11 +182,30 @@ export function AssemblePanel({
           </div>
           {flexible ? (
             <>
-              <NumberField label={t('assemble.flex.size')} testId="assemble-flex-size" kind="length" value={flexSizeShown()} step={0.1} min={FLEX_SIZE.min} disabled={busy} hint={t('assemble.flex.size.hint')} onCommit={(v) => s.setConnector({ flexSize: clamp(v, FLEX_SIZE) })} />
-              <ThinnestAdvised size={flexSizeShown()} />
-              <NumberField label={t('assemble.flex.gap')} testId="assemble-flex-gap" kind="length" value={s.flexGap} step={0.05} min={FLEX_RANGE.gap.min} disabled={busy} hint={t('assemble.flex.gap.hint')} onCommit={(v) => s.setConnector({ flexGap: clamp(v, FLEX_RANGE.gap) })} />
+              <div className="moderow" role="radiogroup" aria-label={t('assemble.flex.style')}>
+                {STYLES.map((k) => (
+                  <button key={k} role="radio" aria-checked={s.flexStyle === k} className={s.flexStyle === k ? 'on' : undefined} data-test={`assemble-flex-${k}`} disabled={busy} onClick={() => s.setConnector({ flexStyle: k })}>
+                    {t(`assemble.flex.style.${k}`)}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">{t(`assemble.flex.style.${s.flexStyle}.hint`)}</p>
+              <div className="field">
+                <span>{t('assemble.flex.span')}</span>
+                <div className="moderow" role="radiogroup" aria-label={t('assemble.flex.span')}>
+                  {SPANS.map((k) => (
+                    <button key={k} role="radio" aria-checked={span === k} className={span === k ? 'on' : undefined} data-test={`assemble-flex-span-${k}`} disabled={busy} onClick={() => s.setConnector({ flexSpan: k })}>
+                      {t(`assemble.flex.span.${k}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="hint">{t(`assemble.flex.span.${span}.hint`)}</p>
+              <NumberField label={t(hinge ? 'assemble.flex.size.hinge' : 'assemble.flex.size')} testId="assemble-flex-size" kind="length" value={flexSizeShown()} step={0.1} min={FLEX_SIZE.min} disabled={busy} hint={t(hinge ? 'assemble.flex.size.hinge.hint' : 'assemble.flex.size.hint')} onCommit={(v) => s.setConnector({ flexSize: clamp(v, FLEX_SIZE) })} />
+              <ThinnestAdvised size={flexSizeShown()} hinge={hinge} />
+              <NumberField label={t('assemble.flex.gap')} testId="assemble-flex-gap" kind="length" value={flexGapInHand()} step={0.05} min={FLEX_RANGE.gap.min} disabled={busy} hint={t('assemble.flex.gap.hint')} onCommit={(v) => s.setConnector({ flexGap: clamp(v, FLEX_RANGE.gap) })} />
               <NumberField label={t('assemble.flex.bend')} testId="assemble-flex-bend" unit="°" value={s.flexBend} step={5} min={FLEX_RANGE.bend.min} disabled={busy} hint={t('assemble.flex.bend.hint')} onCommit={(v) => s.setConnector({ flexBend: clamp(v, FLEX_RANGE.bend) })} />
-              <NumberField label={t('assemble.flex.turn')} testId="assemble-flex-turn" unit="°" value={s.flexTurn} step={5} min={FLEX_RANGE.turn.min} disabled={busy} hint={t('assemble.flex.turn.hint')} onCommit={(v) => s.setConnector({ flexTurn: clamp(v, FLEX_RANGE.turn) })} />
+              <NumberField label={t('assemble.flex.turn')} testId="assemble-flex-turn" unit="°" value={s.flexTurn} step={5} min={FLEX_RANGE.turn.min} disabled={busy} hint={t(hinge ? 'assemble.flex.turn.hinge.hint' : 'assemble.flex.turn.hint')} onCommit={(v) => s.setConnector({ flexTurn: clamp(v, FLEX_RANGE.turn) })} />
               <input
                 className="slider"
                 type="range"
@@ -197,7 +220,7 @@ export function AssemblePanel({
               />
               {room?.unfilled && (
                 <p className="hint" data-test="assemble-flex-unfilled">
-                  {t('assemble.flex.turn.unfilled')}
+                  {t(hinge ? 'assemble.flex.turn.hinge.unfilled' : 'assemble.flex.turn.unfilled')}
                 </p>
               )}
             </>
@@ -262,7 +285,7 @@ export function AssemblePanel({
           </div>
           {flexible ? (
             <>
-              {room && <RoomNeeded room={room} busy={busy} />}
+              {room && <RoomNeeded room={room} busy={busy} hinge={hinge} span={span} />}
               <p className={flexFits ? 'hint' : 'hint assemble-bad'} data-test="assemble-flex-state">
                 {t(flexFits ? 'assemble.flex.ready' : room?.onFace ? 'assemble.flex.sticksOut' : 'assemble.flex.noRoom')}
               </p>
@@ -356,20 +379,20 @@ function ScaleGroup({ busy }: { busy: boolean }) {
 }
 
 /** How thin a joint's rings should be at the least: advice, not a bound. */
-function ThinnestAdvised({ size }: { size: number }) {
+function ThinnestAdvised({ size, hinge }: { size: number; hinge: boolean }) {
   const t = useT()
   const len = useLength()
   const least = len.fmt(FLEX_SIZE.advised, 1)
   const thin = size < FLEX_SIZE.advised - 1e-9
   return (
     <p className={thin ? 'hint assemble-bad' : 'hint'} data-test="assemble-flex-advised">
-      {thin ? t('assemble.flex.size.thin', { least }) : t('assemble.flex.size.advised', { least })}
+      {thin ? t(hinge ? 'assemble.flex.size.hinge.thin' : 'assemble.flex.size.thin', { least }) : t('assemble.flex.size.advised', { least })}
     </p>
   )
 }
 
 /** The room a flexible joint needs, and what would give it that. */
-function RoomNeeded({ room, busy }: { room: JointRoom; busy: boolean }) {
+function RoomNeeded({ room, busy, hinge, span }: { room: JointRoom; busy: boolean; hinge: boolean; span: FlexSpan }) {
   const t = useT()
   const len = useLength()
   const scale = useAssemble((s) => s.scale)
@@ -378,8 +401,10 @@ function RoomNeeded({ room, busy }: { room: JointRoom; busy: boolean }) {
   return (
     <>
       <p className={room.fits ? 'hint' : 'hint assemble-bad'} data-test="assemble-flex-room">
-        {t('assemble.flex.needs', { across: len.fmt(room.across, 1), depth: len.fmt(room.depth, 1) })}
-        {!room.fits && <> {room.has > 0 ? t('assemble.flex.has', { across: len.fmt(room.has, 1) }) : t('assemble.flex.hasNone')}</>}
+        {hinge
+          ? t(`assemble.flex.needs.hinge.${span}`, { across: len.fmt(room.across, 1), high: len.fmt(room.high, 1), depth: len.fmt(room.depth, 1) })
+          : t(`assemble.flex.needs.${span}`, { across: len.fmt(room.across, 1), depth: len.fmt(room.depth, 1) })}
+        {!room.fits && <> {room.has > 0 ? hinge ? t('assemble.flex.has.hinge', { across: len.fmt(room.has, 1), high: len.fmt((room.has * room.high) / room.across, 1) }) : t('assemble.flex.has', { across: len.fmt(room.has, 1) }) : t('assemble.flex.hasNone')}</>}
       </p>
       {to !== null && to <= SCALE_RANGE.max * 100 && (
         <div className="assemble-row">
