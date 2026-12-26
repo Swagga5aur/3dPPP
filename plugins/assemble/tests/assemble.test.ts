@@ -205,6 +205,24 @@ describe('a ring cut where the surface runs past the ring', () => {
     expect(up ? high : low).toBeCloseTo(up ? 40 : 0)
   })
 
+  it('cuts the bridge by which a leg has grown onto the hem round it', () => {
+    const { cylinder } = wasm.Manifold
+    // A block with a hollow in its underside, a leg down out of the middle
+    // of it, and a thin bridge from the leg to the hollow's wall.
+    const hem = cylinder(20, 12, 12, 48).translate([0, 0, 20]).subtract(cylinder(8, 9, 9, 48).translate([0, 0, 20]))
+    const bridge = wasm.Manifold.cube([8, 1, 1], true).translate([6.5, 0, 24])
+    const p = meshOf(hem.add(cylinder(30, 4, 4, 32)).add(bridge).refineToLength(1))
+    const ring = ringOf(p, [nearest(p, [-1, -4, 26.5]), nearest(p, [-4, 0, 26.5]), nearest(p, [-1, 4, 26.5])])
+    expect(() => splitByRing(p, ring)).toThrow(SidesJoined)
+    const out = cutByRing(wasm, p, ring, null, 5)
+    const [leg, rest] = [out.plus, out.minus].sort((a, b) => meshVolume(a.positions, a.indices) - meshVolume(b.positions, b.indices))
+    expect(zRange(leg)[0]).toBeCloseTo(0)
+    expect(zRange(leg)[1]).toBeLessThan(28)
+    expect(zRange(rest)[0]).toBeGreaterThan(19.9)
+    expect(meshVolume(leg.positions, leg.indices) + meshVolume(rest.positions, rest.indices)).toBeCloseTo(meshVolume(p.positions, p.indices), -1)
+    for (const m of [leg, rest]) expect(openEdges(m.indices, vertexCount(m))).toBe(0)
+  })
+
   it('refuses a ring round one arm of a loop, which holds together the other way', () => {
     const p = meshOf(bent().refineToLength(0.5))
     const ring = ringOf(p, [nearest(p, [14, -1, 20]), nearest(p, [15, 0, 20]), nearest(p, [14, 1, 20])])

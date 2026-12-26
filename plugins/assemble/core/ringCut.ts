@@ -9,7 +9,8 @@
 // is on is found by walking the surface from the ring without crossing it;
 // a ring that does not go all the way round reaches the far side, and says
 // so. So does one round a part with a tunnel through it past the ring, though
-// it does go round: that is cut as a solid instead (cutSolid.ts). Both sides are then closed with the same surface spanning the ring —
+// it does go round, or a part grown onto its neighbour by a narrow bridge:
+// those are cut as solids instead (cutSolid.ts, necks.ts). Both sides are then closed with the same surface spanning the ring —
 // triangulated flat in the plane that fits the ring best, and lifted back
 // onto the ring's own points — once facing each way, so the two pieces meet
 // face to face exactly, as a peg and its hole need.
