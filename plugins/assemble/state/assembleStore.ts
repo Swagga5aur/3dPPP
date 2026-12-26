@@ -63,6 +63,8 @@ interface AssembleState {
   /** The paint the pieces were made from: its offer's version, or null for
    *  none. */
   paintVersion: number | null
+  /** How large the model is made, as a share of its size as loaded. */
+  scale: number
   selected: number | null
   tool: AssembleTool
 
@@ -128,6 +130,7 @@ export const useAssemble = create<AssembleState>((set, get) => ({
   palette: null,
   bare: '#8b9099',
   paintVersion: null,
+  scale: 1,
   selected: null,
   tool: null,
   planeAxis: 'z',

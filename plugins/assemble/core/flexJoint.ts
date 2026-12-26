@@ -22,7 +22,7 @@ import type { Manifold, ManifoldToplevel } from 'manifold-3d'
 import { MessageError } from '../../../src/i18n'
 import type { Vec3 } from '../../../src/core/types'
 import { msg } from '../words'
-import { faceRegions, insideFace, type CutFace } from './cutFace'
+import { facePoint, faceRegions, insideFace, onFace, type CutFace } from './cutFace'
 
 /** One of a joint's rings: its middle, the direction through its hole, the
  *  radius to the middle of its tube and the tube's own. */
@@ -89,22 +89,45 @@ export function jointRings(place: FlexPlace, axis: Vec3, gap: number): { minus: 
 
 export const FLEX_SIZE = { min: 1.6, max: 20, auto: 6 } as const
 
+/** How far from its middle a joint needs the cut's face, up, down and to both
+ *  sides: to the outer half of its rings' tubes. */
+const jointCore = (size: number, gap: number) => ringRadius(size, gap) + size / 4
+
+/** The directions a joint lies along on a face, in the face's coordinates. */
+function jointOnFace(face: CutFace): { side: [number, number]; up: [number, number]; standing: boolean } {
+  const { y, z, standing } = jointFrame(face.normal)
+  const on = (a: Vec3): [number, number] => [
+    a[0] * face.u[0] + a[1] * face.u[1] + a[2] * face.u[2],
+    a[0] * face.v[0] + a[1] * face.v[1] + a[2] * face.v[2],
+  ]
+  return { side: on(y), up: on(z), standing }
+}
+
+type OnFace = ReturnType<typeof jointOnFace>
+type Spot = { x: number; y: number }
+
+/** Where a joint goes at a place of the face: there, or — free to move up and
+ *  down, `span` the face's reach each way — low down on a cut that stands on
+ *  the bed, else in the middle. */
+function spotAt({ up, standing }: OnFace, from: Spot, span: [number, number] | null, core: number, lip: number): Spot {
+  const lift = !span ? 0 : standing ? span[0] + core + lip : (span[0] + span[1]) / 2
+  return { x: from.x + lift * up[0], y: from.y + lift * up[1] }
+}
+
+/** The ends of what a joint needs of the face: right, left, above, below. */
+const cornersOf = ({ side, up }: OnFace, at: Spot, core: number): Spot[] =>
+  [[core, 0], [-core, 0], [0, core], [0, -core]].map(([a, b]) => ({ x: at.x + a * side[0] + b * up[0], y: at.y + a * side[1] + b * up[1] }))
+
+const takes = (face: CutFace, on: OnFace, at: Spot, core: number) =>
+  insideFace(face, at.x, at.y) && cornersOf(on, at, core).every((c) => insideFace(face, c.x, c.y))
+
 /** Where a joint goes on a face and how thick, thickest first: low down where
  *  the cut stands on the bed, as large as leaves a wall round the room it
  *  needs — or, on a face too narrow for that, as large as its rings
  *  themselves have room for. `at` and `size` hold what was chosen by hand. */
 export function fitJoint(face: CutFace, gap: number, at: { x: number; y: number } | null, size: number | null): FlexPlace[] {
-  const { y: side3, z: up3, standing } = jointFrame(face.normal)
-  const on = (a: Vec3): [number, number] => [
-    a[0] * face.u[0] + a[1] * face.u[1] + a[2] * face.u[2],
-    a[0] * face.v[0] + a[1] * face.v[1] + a[2] * face.v[2],
-  ]
-  const side = on(side3)
-  const up = on(up3)
-  const place = (x: number, y: number, s: number): FlexPlace => ({
-    at: [0, 1, 2].map((k) => face.origin[k] + x * face.u[k] + y * face.v[k]) as Vec3,
-    size: s,
-  })
+  const on = jointOnFace(face)
+  const { side, up } = on
   const sizes: number[] = []
   if (size !== null) sizes.push(size)
   else for (let s = FLEX_SIZE.auto; s >= FLEX_SIZE.min - 1e-9; s -= 0.2) sizes.push(Math.round(s * 10) / 10)
@@ -117,15 +140,12 @@ export function fitJoint(face: CutFace, gap: number, at: { x: number; y: number 
     for (const s of sizes) {
       const r = s / 2
       const R = ringRadius(s, gap)
-      const core = R + r / 2
-      let lift = 0
-      if (span) lift = standing ? span[0] + core + 0.02 : (span[0] + span[1]) / 2
-      const cx = from.x + lift * up[0]
-      const cy = from.y + lift * up[1]
-      const inside = (a: number, b: number) => insideFace(face, cx + a * side[0] + b * up[0], cy + a * side[1] + b * up[1])
-      if (!inside(0, 0) || !inside(core, 0) || !inside(-core, 0) || !inside(0, core) || !inside(0, -core)) continue
+      const core = jointCore(s, gap)
+      const c = spotAt(on, from, span, core, 0.02)
+      if (!takes(face, on, c, core)) continue
+      const inside = (a: number, b: number) => insideFace(face, c.x + a * side[0] + b * up[0], c.y + a * side[1] + b * up[1])
       const wide = R + r + gap + 0.8
-      const p = place(cx, cy, s)
+      const p: FlexPlace = { at: facePoint(face, c.x, c.y), size: s }
       if (inside(wide, 0) && inside(-wide, 0) && inside(0, R + r + 0.8)) roomy.push(p)
       else tight.push(p)
     }
@@ -137,6 +157,98 @@ export function fitJoint(face: CutFace, gap: number, at: { x: number; y: number 
   // A few, from the first to the last: each is tried against the solid.
   const few = Math.min(6, all.length)
   return Array.from({ length: few }, (_, i) => all[few === 1 ? 0 : Math.round((i * (all.length - 1)) / (few - 1))])
+}
+
+/** Whether a place is inside the piece. */
+export type Inside = (x: number, y: number, z: number) => boolean
+
+const ROUND_RING = 24
+const ROUND_TUBE = 4
+
+/** Whether both rings of a joint run inside the piece all the way round, by
+ *  the heart of their tubes, as the cut will ask (holdsRing). */
+export function ringsInside(inside: Inside, place: FlexPlace, axis: Vec3, gap: number): boolean {
+  const { minus, plus } = jointRings(place, axis, gap)
+  return [minus, plus].every(({ at, axis: z, R, r }) => {
+    const b = basisOf(z)
+    for (let i = 0; i < ROUND_RING; i++) {
+      // Far apart one after another: a ring that stands out is soon found.
+      const a = (2 * Math.PI * ((i * 7) % ROUND_RING)) / ROUND_RING
+      const out = [0, 1, 2].map((k) => Math.cos(a) * b.x[k] + Math.sin(a) * b.y[k])
+      for (let j = 0; j < ROUND_TUBE; j++) {
+        const c = (2 * Math.PI * j) / ROUND_TUBE
+        const d = R + (r / 2) * Math.cos(c)
+        const h = (r / 2) * Math.sin(c)
+        if (!inside(at[0] + d * out[0] + h * z[0], at[1] + d * out[1] + h * z[1], at[2] + d * out[2] + h * z[2])) return false
+      }
+    }
+    return true
+  })
+}
+
+/** What a joint needs of the cut's face, and whether the face has it. */
+export interface JointRoom {
+  /** Where it is, or would be, and how thick its rings are. */
+  place: FlexPlace
+  fits: boolean
+  /** The face has the room, whether or not the piece behind it does. */
+  onFace: boolean
+  /** How far across, and up, the face has to be at its middle. */
+  across: number
+  /** How far its rings reach into the piece each side of the cut. */
+  depth: number
+  /** The ends of that room on the face: right, left, above, below; and
+   *  whether the face reaches so far. */
+  corners: { at: Vec3; ok: boolean }[]
+  /** While it does not fit: how large a room the face has at best, 0 for
+   *  none, and how many times as large the piece would take it, or null. */
+  has: number
+  grow: number | null
+}
+
+/** The most a piece is told to be made larger to take a joint. */
+const GROW_MOST = 20
+
+/** The room for the joint in hand: `fit` where it goes, when it fits. Where it
+ *  does not, it is shown where the piece comes nearest to having room, as
+ *  thick as was asked for or as thin as it is made. */
+export function jointRoom(face: CutFace, inside: Inside, gap: number, at: Spot | null, size: number | null, fit: FlexPlace | null): JointRoom | null {
+  const on = jointOnFace(face)
+  const s = fit?.size ?? size ?? FLEX_SIZE.min
+  const core = jointCore(s, gap)
+  const R = ringRadius(s, gap)
+  const room = (middle: Spot, grow: number | null): JointRoom => ({
+    place: fit ?? { at: facePoint(face, middle.x, middle.y), size: s },
+    fits: fit !== null,
+    onFace: takes(face, on, middle, core),
+    across: 2 * core,
+    depth: 1.5 * R + s / 2,
+    corners: cornersOf(on, middle, core).map((c) => ({ at: facePoint(face, c.x, c.y), ok: insideFace(face, c.x, c.y) })),
+    has: fit ? 2 * core : grow ? (2 * core) / grow : 0,
+    grow: fit ? null : grow,
+  })
+  if (fit) {
+    const [x, y] = onFace(face, fit.at)
+    return room({ x, y }, null)
+  }
+  const spots = (at ? [at] : faceRegions(face)).map((from) => ({ from, span: at ? null : reach(face, from.x, from.y, on.up) })).filter((p) => at || p.span)
+  if (spots.length === 0) return null
+  // A piece f times as large has room for the joint where this one has room
+  // for one 1/f as large — and a hundredth to spare.
+  for (let f = 1; f <= GROW_MOST; f *= 1.01) {
+    for (const { from, span } of spots) {
+      const small = (core * 1.01) / f
+      const c = spotAt(on, from, span, small, 0.02 / f)
+      if (!takes(face, on, c, small)) continue
+      if (!ringsInside(inside, { at: facePoint(face, c.x, c.y), size: (s * 1.01) / f }, face.normal, (gap * 1.01) / f)) continue
+      // Where the face has the room and only the depth is short, it is shown
+      // where it would go, not where a smaller one would.
+      const own = spotAt(on, from, span, core, 0.02)
+      return room(takes(face, on, own, core) ? own : c, f)
+    }
+  }
+  const { from, span } = spots[0]
+  return room(span ? { x: from.x + ((span[0] + span[1]) / 2) * on.up[0], y: from.y + ((span[0] + span[1]) / 2) * on.up[1] } : from, null)
 }
 
 /** How far the face runs down and up from a place in it, along `up`. */
@@ -241,9 +353,14 @@ export function flexJoint(
   const fin = (by: number) => {
     const ring = keep(keep(torus(wasm, R, r + by, made).rotate([90, 0, 0])).translate([-R / 2, 0, 0]))
     if (!frame.standing) return ring
-    const w = 2 * (R + r + by)
-    // Grown upward too: the shoulders of the fin are square.
-    const slab = keep(keep(wasm.Manifold.cube([w, 2 * (r + by), down + by])).translate([-R / 2 - w / 2, -(r + by), -down]))
+    // Its nose, in the flat ring's hole, is round about the line the joint
+    // swings about, as the hole is: square, its corners would bite into the
+    // flat ring, and through a thin one. Grown upward too: the shoulders of
+    // the fin are square.
+    const back = 2 * R + r + by
+    const straight = keep(keep(wasm.Manifold.cube([back, 2 * (r + by), down + by])).translate([R / 2 - back, -(r + by), -down]))
+    const nose = keep(keep(wasm.Manifold.cylinder(down + by, r + by, r + by, AROUND)).translate([R / 2, 0, -down]))
+    const slab = keep(straight.add(nose))
     const bore = keep(keep(keep(wasm.Manifold.cylinder(4 * r + 4 * g, R - by, R - by, AROUND, true)).rotate([90, 0, 0])).translate([-R / 2, 0, 0]))
     return keep(ring.add(keep(slab.subtract(bore))))
   }

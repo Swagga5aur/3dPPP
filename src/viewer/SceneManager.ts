@@ -1520,9 +1520,9 @@ export class SceneManager {
       const e = this.stage.extent()
       box.union(new THREE.Box3(new THREE.Vector3(-e, -e, -e), new THREE.Vector3(e, e, e)))
     }
-    // No scan: what a layer stands in its place is the part, as frameAll
-    // has it.
-    if (!this.mesh) {
+    // No scan, or none shown: what a layer stands in its place is the part,
+    // as frameAll has it — and may be another size than the scan.
+    if (!this.mesh?.visible) {
       this.partGroup.updateMatrixWorld(true)
       for (const layer of this.layers) {
         const b = layer.frameBox?.()

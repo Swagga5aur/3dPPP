@@ -15,6 +15,7 @@ export interface AssembleHistoryValue {
   palette: readonly string[] | null
   bare: string
   paintVersion: number | null
+  scale: number
 }
 
 let last: AssembleHistoryValue | null = null
@@ -22,7 +23,7 @@ let last: AssembleHistoryValue | null = null
 function capture(): AssembleHistoryValue {
   const s = useAssemble.getState()
   if (!last || last.pieces !== s.pieces || last.palette !== s.palette || last.paintVersion !== s.paintVersion) {
-    last = { pieces: s.pieces, nextId: s.nextId, palette: s.palette, bare: s.bare, paintVersion: s.paintVersion }
+    last = { pieces: s.pieces, nextId: s.nextId, palette: s.palette, bare: s.bare, paintVersion: s.paintVersion, scale: s.scale }
   }
   return last
 }

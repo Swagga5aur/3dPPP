@@ -17,7 +17,7 @@ import type { SceneLayer, SceneLayerHost } from '../../../src/viewer/sceneLayers
 import type { Rigid } from '../../../src/core/deviation/rigid'
 import { applyFinish } from '../../../src/viewer/viewThemes'
 import { facePoint, type CutFace } from '../core/cutFace'
-import type { JointRing } from '../core/flexJoint'
+import type { JointRing, JointRoom } from '../core/flexJoint'
 import { surfaceCentre } from '../core/pieceMesh'
 import { DOWEL_TINT, PIECE_TINTS, type Piece } from '../state/assembleStore'
 
@@ -57,6 +57,8 @@ export interface CutPreview {
   connector: { shape: 'round' | 'square'; size: number; depth: number; axis: Vec3 } | null
   /** The two rings of a flexible joint, or none. */
   rings: JointRing[]
+  /** What that joint needs of the cut's face, or null for none. */
+  room: JointRoom | null
   /** The way the cut's + side lies, from the middle of its face. */
   arrow: { origin: Vec3; normal: Vec3; length: number } | null
 }
@@ -81,6 +83,9 @@ export class AssembleScene {
   private explode = 0
   private allCentre: Vec3 = [0, 0, 0]
   private radius = 1
+  /** The middle of the box round the pieces, not drawn apart. */
+  private middle = new THREE.Vector3()
+  private reach = new THREE.Sphere()
   private palette: readonly string[] | null = null
   private bare = '#8b9099'
   /** A click on the viewport, while the workspace is on screen: true when
@@ -115,6 +120,12 @@ export class AssembleScene {
       },
       partMoved: (t) => this.onPartMoved?.(t),
       navTargets: () => (this.shown ? [this.group] : []),
+      // Scaled up or drawn apart they stand out past the scan.
+      reach: () => {
+        if (!this.shown || this.drawn.size === 0) return null
+        this.reach.set(this.middle, this.radius * (1 + this.explode))
+        return this.reach.applyMatrix4(this.host.partGroup.matrixWorld)
+      },
       frameBox: () => (this.shown && this.drawn.size > 0 ? new THREE.Box3().setFromObject(this.group) : null),
       dispose: () => this.dispose(),
     }
@@ -159,6 +170,7 @@ export class AssembleScene {
     const n = Math.max(1, this.drawn.size)
     this.allCentre = [sx / n, sy / n, sz / n]
     this.radius = Math.max(1e-6, box.isEmpty() ? 1 : box.getSize(new THREE.Vector3()).length() / 2)
+    if (!box.isEmpty()) box.getCenter(this.middle)
     this.place()
     this.styles()
     this.host.invalidate()
@@ -392,8 +404,34 @@ export class AssembleScene {
       })
       this.preview.add(arrow)
     }
+    if (p.room) {
+      // Its ends joined round, and each marked by whether the face reaches it.
+      const [right, left, top, bottom] = p.room.corners
+      const round = [right, top, left, bottom]
+      const colour = p.room.fits ? OK_COLOUR : BAD_COLOUR
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(round.flatMap((c) => c.at), 3))
+      const edge = new THREE.LineLoop(g, over(new THREE.LineBasicMaterial({ color: colour })))
+      edge.renderOrder = 9
+      this.preview.add(edge)
+      const inner = new THREE.BufferGeometry()
+      inner.setAttribute('position', new THREE.Float32BufferAttribute(round.flatMap((c) => c.at), 3))
+      inner.setIndex([0, 1, 2, 0, 2, 3])
+      const fill = new THREE.Mesh(inner, over(new THREE.MeshBasicMaterial({ color: colour, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })))
+      fill.renderOrder = 7
+      this.preview.add(fill)
+      for (const ok of [true, false]) {
+        const ends = round.filter((c) => c.ok === ok)
+        if (ends.length === 0) continue
+        const e = new THREE.BufferGeometry()
+        e.setAttribute('position', new THREE.Float32BufferAttribute(ends.flatMap((c) => c.at), 3))
+        const dots = new THREE.Points(e, over(new THREE.PointsMaterial({ color: ok ? OK_COLOUR : BAD_COLOUR, size: 9, sizeAttenuation: false })))
+        dots.renderOrder = 10
+        this.preview.add(dots)
+      }
+    }
     for (const ring of p.rings) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(ring.R, ring.r, 16, 48), over(new THREE.MeshBasicMaterial({ color: OK_COLOUR, opacity: 0.55 })))
+      const m = new THREE.Mesh(new THREE.TorusGeometry(ring.R, ring.r, 16, 48), over(new THREE.MeshBasicMaterial({ color: p.room?.fits === false ? BAD_COLOUR : OK_COLOUR, opacity: 0.55 })))
       m.position.set(...ring.at)
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...ring.axis))
       m.renderOrder = 8

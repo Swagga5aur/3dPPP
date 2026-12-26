@@ -10,9 +10,12 @@ import { ModelSlot } from '../../../src/ui/ModelSlot'
 import { NumberField } from '../../../src/ui/NumberField'
 import { SCAN_ACCEPT } from '../../../src/core/formats'
 import { offeredPaint, useSurfacePaint } from '../../../src/app/surfacePaint'
+import { useLength } from '../../../src/app/useUnits'
+import { percentOf, scaleTo } from '../app/assembleActions'
 import { insideFace } from '../core/cutFace'
-import { FLEX_SIZE } from '../core/flexJoint'
-import { faceInHand, flexInHand, flexSizeShown, reachAlong, selectedPiece } from '../app/cutInHand'
+import { FLEX_SIZE, type JointRoom } from '../core/flexJoint'
+import { SCALE_RANGE } from '../core/scalePieces'
+import { boxOfAll, faceInHand, flexInHand, flexRoomInHand, flexSizeShown, reachAlong, selectedPiece } from '../app/cutInHand'
 import { CONNECTOR_RANGE, DOWEL_TINT, FLEX_RANGE, PIECE_TINTS, planeNormal, TILT_RANGE, useAssemble, type PlaneAxis } from '../state/assembleStore'
 import { useT } from '../useT'
 
@@ -48,6 +51,7 @@ export function AssemblePanel({
   const offFace = s.connectors.length - onFace
   const flexible = s.connKind === 'flex'
   const flexFits = flexible && flexInHand().length > 0
+  const room = flexible ? flexRoomInHand() : null
 
   return (
     <aside className="panel assemble-panel">
@@ -115,6 +119,8 @@ export function AssemblePanel({
           </div>
         </div>
       )}
+
+      {s.pieces.length > 0 && <ScaleGroup busy={busy} />}
 
       {s.pieces.length > 0 && (
         <div className="group" data-test="assemble-cut">
@@ -236,9 +242,12 @@ export function AssemblePanel({
             )}
           </div>
           {flexible ? (
-            <p className={flexFits ? 'hint' : 'hint assemble-bad'} data-test="assemble-flex-state">
-              {t(flexFits ? 'assemble.flex.ready' : 'assemble.flex.noRoom')}
-            </p>
+            <>
+              {room && <RoomNeeded room={room} busy={busy} />}
+              <p className={flexFits ? 'hint' : 'hint assemble-bad'} data-test="assemble-flex-state">
+                {t(flexFits ? 'assemble.flex.ready' : room?.onFace ? 'assemble.flex.sticksOut' : 'assemble.flex.noRoom')}
+              </p>
+            </>
           ) : (
             <p className="hint" data-test="assemble-connector-count">
               {t('assemble.connect.count', { n: onFace })}
@@ -287,6 +296,68 @@ const clamp = (v: number, r: { min: number; max: number }) => Math.min(r.max, Ma
 function sideWords(t: ReturnType<typeof useT>, plus: boolean, axis: PlaneAxis | null): string {
   if (axis) return t('assemble.side.axis', { sign: plus ? '+' : '−', axis: axis.toUpperCase() })
   return t(plus ? 'assemble.side.arrow' : 'assemble.side.back')
+}
+
+/** How large the model is: in per cent of its size as loaded, or by any of
+ *  its three sizes, the others going along. */
+function ScaleGroup({ busy }: { busy: boolean }) {
+  const t = useT()
+  const pieces = useAssemble((s) => s.pieces)
+  const scale = useAssemble((s) => s.scale)
+  const cut = useAssemble((s) => s.nextId > 2)
+  const { min, max } = boxOfAll(pieces)
+  return (
+    <div className="group" data-test="assemble-scale-group">
+      <div className="sec-head">
+        {t('assemble.scale.name')}
+        <InfoDot title={t('assemble.scale.name')}>
+          <p>{t('assemble.scale.info')}</p>
+        </InfoDot>
+      </div>
+      <NumberField label={t('assemble.scale.percent')} testId="assemble-scale" unit="%" value={percentOf(scale)} step={5} min={SCALE_RANGE.min * 100} disabled={busy} onCommit={(v) => scaleTo(v / 100)} />
+      {AXES.map((axis, k) => {
+        const size = max[k] - min[k]
+        return (
+          <NumberField
+            key={axis}
+            label={t('assemble.scale.size', { axis: axis.toUpperCase() })}
+            testId={`assemble-scale-${axis}`}
+            kind="length"
+            value={Math.round(size * 100) / 100}
+            step={1}
+            min={0.01}
+            disabled={busy || !(size > 0)}
+            onCommit={(v) => scaleTo((scale * v) / size)}
+          />
+        )
+      })}
+      {cut && <p className="hint">{t('assemble.scale.cut')}</p>}
+    </div>
+  )
+}
+
+/** The room a flexible joint needs, and what would give it that. */
+function RoomNeeded({ room, busy }: { room: JointRoom; busy: boolean }) {
+  const t = useT()
+  const len = useLength()
+  const scale = useAssemble((s) => s.scale)
+  // Rounded up, or it would fall short.
+  const to = room.grow === null ? null : Math.ceil(scale * room.grow * 100)
+  return (
+    <>
+      <p className={room.fits ? 'hint' : 'hint assemble-bad'} data-test="assemble-flex-room">
+        {t('assemble.flex.needs', { across: len.fmt(room.across, 1), depth: len.fmt(room.depth, 1) })}
+        {!room.fits && <> {room.has > 0 ? t('assemble.flex.has', { across: len.fmt(room.has, 1) }) : t('assemble.flex.hasNone')}</>}
+      </p>
+      {to !== null && to <= SCALE_RANGE.max * 100 && (
+        <div className="assemble-row">
+          <button data-test="assemble-flex-grow" disabled={busy} onClick={() => scaleTo(to / 100)} title={t('assemble.flex.grow.title')}>
+            {t('assemble.flex.grow', { n: to })}
+          </button>
+        </div>
+      )}
+    </>
+  )
 }
 
 function PlaneFields({ busy }: { busy: boolean }) {

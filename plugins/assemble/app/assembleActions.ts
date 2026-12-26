@@ -19,7 +19,8 @@ import { msg } from '../words'
 import { commitPieces } from './assembleHistory'
 import { jointName, linkedGroups, merged } from '../core/linked'
 import type { Flex, JointRing } from '../core/flexJoint'
-import { boxOf, connectorPoints, faceInHand, flexInHand, planeInHand, ringInHand, selectedPiece } from './cutInHand'
+import { footOf, scaledPiece, SCALE_RANGE } from '../core/scalePieces'
+import { boxOf, boxOfAll, connectorPoints, faceInHand, flexInHand, planeInHand, ringInHand, sameShape, selectedPiece } from './cutInHand'
 
 /** The model taken in as the one piece to cut: the scan as Colourise painted
  *  it or Rig posed it, when they did, else the scan bare. */
@@ -35,13 +36,40 @@ export function startFromModel(host: PluginHost): void {
     ? { positions: new Float32Array(surface.positions), indices: surface.indices.slice(), labels: painted ? surface.labels.slice() : null }
     : { positions: new Float32Array(scan.positions), indices: scan.indices.slice(), labels: null }
   const name = store.fileName.replace(/\.[^.]+$/, '')
-  const piece: Piece = { id: 1, name, mesh, tint: 0, dowel: false, rings: [] }
+  // Taken in again, it is made as large as it was.
+  const { scale } = useAssemble.getState()
+  let piece: Piece = { id: 1, name, mesh, tint: 0, dowel: false, rings: [] }
+  if (scale !== 1) piece = scaledPiece(piece, scale, footOf(boxOf(mesh)))
   commitPieces(
     msg('assemble.history.start'),
-    { pieces: [piece], nextId: 2, palette: painted ? paint.palette : null, bare: paint?.bare ?? '#8b9099', paintVersion: paint?.version ?? null },
+    { pieces: [piece], nextId: 2, palette: painted ? paint.palette : null, bare: paint?.bare ?? '#8b9099', paintVersion: paint?.version ?? null, scale },
     1,
   )
 }
+
+/** Make the model `scale` times as large as it was loaded, every piece alike:
+ *  one step of the history. The cut in hand stays, in the same place on the
+ *  model; the sizes of its connectors stay as they are set. */
+export function scaleTo(scale: number): void {
+  const s = useAssemble.getState()
+  const to = Math.min(SCALE_RANGE.max, Math.max(SCALE_RANGE.min, scale))
+  const f = to / s.scale
+  if (s.busy || s.pieces.length === 0 || !Number.isFinite(f) || Math.abs(f - 1) < 1e-9) return
+  const foot = footOf(boxOfAll(s.pieces))
+  const pieces = s.pieces.map((p) => {
+    const made = scaledPiece(p, f, foot)
+    sameShape(p.mesh, made.mesh, f, foot)
+    return made
+  })
+  const { tool, ringStops, ringClosed, placing } = s
+  const cut = { tool, ringStops, ringClosed, placing, planeShift: s.planeShift * f, connectors: s.connectors.map((c) => ({ x: c.x * f, y: c.y * f })) }
+  commitPieces(msg('assemble.history.scale', { n: percentText(to) }), { pieces, nextId: s.nextId, palette: s.palette, bare: s.bare, paintVersion: s.paintVersion, scale: to }, s.selected)
+  useAssemble.setState({ ...cut, notice: null })
+}
+
+/** A scale as the panel writes it, in per cent. */
+export const percentOf = (scale: number): number => Math.round(scale * 10000) / 100
+const percentText = (scale: number) => String(percentOf(scale))
 
 /** Whether the pieces were made from paint older than what is on offer now,
  *  or before there was any. */
@@ -164,7 +192,7 @@ export async function makeCut(host: PluginHost): Promise<void> {
   const dowels: Piece[] = reply.dowels.map((mesh, i) => ({ id: nextId + i, name: dowelName(countDowels(now.pieces) + i + 1), mesh, tint: 0, dowel: true, rings: [] }))
   nextId += dowels.length
   const pieces = [...now.pieces.slice(0, at), minus, plus, ...now.pieces.slice(at + 1), ...dowels]
-  commitPieces(msg(s.tool === 'plane' ? 'assemble.history.plane' : 'assemble.history.ring'), { pieces, nextId, palette: now.palette, bare: now.bare, paintVersion: now.paintVersion }, plus.id)
+  commitPieces(msg(s.tool === 'plane' ? 'assemble.history.plane' : 'assemble.history.ring'), { pieces, nextId, palette: now.palette, bare: now.bare, paintVersion: now.paintVersion, scale: now.scale }, plus.id)
   const placed = req.connectors?.points.length ?? 0
   useAssemble.setState({
     notice:

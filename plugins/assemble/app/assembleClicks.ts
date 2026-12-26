@@ -11,7 +11,7 @@ import { jointRings } from '../core/flexJoint'
 import { useAssemble } from '../state/assembleStore'
 import { assembleSceneOf, type CutPreview } from '../viewer/assembleScene'
 import { msg } from '../words'
-import { boxOf, faceInHand, flexInHand, middleOf, planeInHand, ringInHand, selectedPiece } from './cutInHand'
+import { boxOf, faceInHand, flexRoomInHand, middleOf, planeInHand, ringInHand, selectedPiece } from './cutInHand'
 
 /** A click this near the ring's first stop, in pixels, closes it. */
 const CLOSE_PIXELS = 14
@@ -93,8 +93,8 @@ export function previewOf(): CutPreview | null {
   const { min, max } = boxOf(piece.mesh)
   const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2])
   const flexible = s.connKind === 'flex'
-  const place = flexInHand()[0]
-  const both = face && place ? jointRings(place, face.normal, s.flexGap) : null
+  const room = flexRoomInHand()
+  const both = face && room ? jointRings(room.place, face.normal, s.flexGap) : null
   const rings = both ? [both.minus, both.plus] : []
   const connectors = face && !flexible ? s.connectors.map((c) => ({ point: facePoint(face, c.x, c.y), ok: insideFace(face, c.x, c.y) })) : []
   const connector = face && !flexible ? { shape: s.connShape, size: s.connSize, depth: s.connDepth, axis: face.normal } : null
@@ -112,6 +112,7 @@ export function previewOf(): CutPreview | null {
       connectors,
       connector,
       rings,
+      room,
       arrow: face ? { origin: face.origin, normal: face.normal, length: size * 0.2 } : null,
     }
   }
@@ -128,6 +129,7 @@ export function previewOf(): CutPreview | null {
     connectors,
     connector,
     rings,
+    room,
     arrow: face ? { origin: face.origin, normal: face.normal, length: size * 0.2 } : null,
   }
 }

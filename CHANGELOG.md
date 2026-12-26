@@ -10,6 +10,13 @@
 - Assemble: a ring closes by itself. Click two or more points along the front
   of an arm or a leg; a faint line shows the way round the back, along the
   groove where there is one, and **Close it round** takes it.
+- Assemble: **Scale** makes the whole model larger or smaller, by a percentage
+  or by the size it should have. The cut in hand stays where it is.
+- Assemble: the room a flexible joint needs is drawn on the cut face, green
+  where it fits and red where it does not, with its measures in the panel.
+  Where it does not fit, a button scales the model just large enough.
+- Assemble: a flexible joint with thin rings is made. With the usual gap, any
+  ring thinner than about 3 was refused for want of room, however much there was.
 - Rig: **Suggest joints** finds the limbs from the model's shape and puts
   joints down the middle of each, the same on both sides where the model is.
   **Limbs** asks for more or fewer. A joint dragged keeps its depth in the body

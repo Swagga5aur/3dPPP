@@ -7,8 +7,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import Module, { type Manifold, type ManifoldToplevel } from 'manifold-3d'
 import { planeFace, facePoint } from '../core/cutFace'
 import { cutByPlane, cutByRing, type CutResult } from '../core/cutSolid'
-import { fitJoint, jointFrame, type Flex } from '../core/flexJoint'
+import { fitJoint, jointFrame, jointRoom, ringsInside, type Flex, type Inside } from '../core/flexJoint'
 import { linkedGroups, merged } from '../core/linked'
+import { footOf, scaledPiece } from '../core/scalePieces'
 import { openEdges, type PieceMesh } from '../core/pieceMesh'
 import type { Vec3 } from '../../../src/core/types'
 
@@ -94,6 +95,23 @@ describe('a flexible joint', () => {
     expect(() => cut(p, 30)).toThrow(/room/i)
   })
 
+  it('is made with thin rings too, and a gap wide for them', () => {
+    // The fin's room used to bite through the flat ring of all these.
+    const p = bar(60, 24, 20)
+    const face = planeFace(p.positions, p.indices, [30, 0, 0], [1, 0, 0])
+    for (const [size, gap] of [[1.6, 0.7], [2.2, 0.7], [2.8, 0.7], [1.6, 1.2]] as const) {
+      const c = cutByPlane(wasm, p, [30, 0, 0], [1, 0, 0], null, 'around', { gap, bend: 20, axis: [1, 0, 0], tries: fitJoint(face, gap, null, size) })
+      expect(c.rings!.plus.r).toBeCloseTo(size / 2)
+      for (const half of [c.plus, c.minus]) {
+        expect(openEdges(half.indices, half.positions.length / 3)).toBe(0)
+        expect(solid(half).decompose()).toHaveLength(1)
+      }
+      for (const k of [-20, 0, 20]) expect(clash(c, swing(c, k)), `${size}, ${gap}, ${k}°`).toBeLessThan(1e-3)
+      expect(solid(c.minus).minGap(solid(c.plus), 2)).toBeGreaterThan(gap * 0.85)
+      expect(clash(c, (m) => m.translate([size + 2 * gap, 0, 0]))).toBeGreaterThan(0.05)
+    }
+  })
+
   it('makes a chain, each joint kept whole by the next, and refuses to cut through one', () => {
     const first = cut(bar(90, 24, 20), 30)
     const ring = first.rings!.plus
@@ -134,6 +152,79 @@ describe('a flexible joint', () => {
     expect(clash(c, swing(c, 20))).toBeLessThan(1e-3)
     expect(openEdges(c.plus.indices, c.plus.positions.length / 3)).toBe(0)
     expect(facePoint(face, 0, 0)[0]).toBe(30)
+  })
+})
+
+describe('the room a joint needs', () => {
+  const faceOf = (p: PieceMesh, x: number) => planeFace(p.positions, p.indices, [x, 0, 0], [1, 0, 0])
+  const insideBar = (l: number, w: number, h: number): Inside => (x, y, z) => x > 0 && x < l && Math.abs(y) < w / 2 && z > 0 && z < h
+
+  it('is shown where it does not fit, with how much larger the piece would have to be', () => {
+    for (const [w, h, size] of [[4, 4, null], [4, 20, null], [20, 4, null], [10, 10, 5]] as const) {
+      const p = bar(60, w, h)
+      expect(fitJoint(faceOf(p, 30), 0.7, null, size)).toHaveLength(0)
+      const room = jointRoom(faceOf(p, 30), insideBar(60, w, h), 0.7, null, size, null)!
+      expect(room.fits || room.onFace).toBe(false)
+      expect(room.corners.some((c) => !c.ok)).toBe(true)
+      expect(room.has).toBeLessThan(room.across)
+      expect(room.across / room.grow!).toBeCloseTo(room.has, 5)
+      // So much larger it fits, and a little less it does not.
+      const made = (f: number) => {
+        const q = scaledPiece({ mesh: p, rings: [] }, f, [0, 0, 0]).mesh
+        return fitJoint(faceOf(q, 30 * f), 0.7, null, size).length
+      }
+      expect(made(room.grow!), `${w} x ${h}`).toBeGreaterThan(0)
+      expect(made(room.grow! * 0.95), `${w} x ${h}`).toBe(0)
+    }
+  })
+
+  it('is on the face where it fits, and where the joint was put', () => {
+    const face = faceOf(bar(60, 24, 20), 30)
+    const fit = fitJoint(face, 0.7, null, null)[0]
+    const room = jointRoom(face, insideBar(60, 24, 20), 0.7, null, null, fit)!
+    expect(room.fits && room.corners.every((c) => c.ok)).toBe(true)
+    expect(room.grow).toBeNull()
+    // By hand too near a side: no larger than it has there.
+    const y = face.u[1] !== 0 ? face.u[1] : face.v[1]
+    const at = face.u[1] !== 0 ? { x: 11 * y, y: 10 } : { x: 10, y: 11 * y }
+    const near = jointRoom(face, insideBar(60, 24, 20), 0.7, at, 4, null)!
+    expect(near.fits).toBe(false)
+    expect(near.has).toBeLessThan(2.1)
+    expect(near.corners.filter((c) => !c.ok)).toHaveLength(1)
+  })
+
+  it('counts the piece past the cut too: a plate has the face, not the depth', () => {
+    // Four thick, cut through its middle.
+    const p = bar(4, 24, 20)
+    const face = faceOf(p, 2)
+    const inside = insideBar(4, 24, 20)
+    const tries = fitJoint(face, 0.7, null, null)
+    expect(tries.length).toBeGreaterThan(0)
+    expect(tries.some((t) => ringsInside(inside, t, face.normal, 0.7))).toBe(false)
+    expect(() => cut(p, 2)).toThrow(/room/i)
+    const room = jointRoom(face, inside, 0.7, null, null, null)!
+    expect(room.onFace && !room.fits).toBe(true)
+    // So much larger, the cut is made.
+    const f = room.grow! * 1.01
+    const q = scaledPiece({ mesh: p, rings: [] }, f, [0, 0, 0]).mesh
+    expect(cut(q, 2 * f).rings).not.toBeNull()
+    expect(() => cut(scaledPiece({ mesh: p, rings: [] }, f * 0.9, [0, 0, 0]).mesh, 1.8 * f)).toThrow(/room/i)
+  })
+})
+
+describe('pieces scaled', () => {
+  it('stay standing where they stand, closed, their joint swinging as before', () => {
+    const c = usual
+    const foot = footOf({ min: [0, -12, 0], max: [60, 12, 20] })
+    expect(foot).toEqual([30, 0, 0])
+    const [plus, minus] = [c.plus, c.minus].map((mesh, i) => scaledPiece({ mesh, rings: [i === 0 ? c.rings!.plus : c.rings!.minus] }, 2, foot))
+    expect(plus.mesh.labels).toBe(c.plus.labels)
+    expect(solid(plus.mesh).volume()).toBeCloseTo(8 * solid(c.plus).volume(), 0)
+    expect(solid(plus.mesh).boundingBox().min[2]).toBeCloseTo(0, 5)
+    expect(plus.rings[0].r).toBeCloseTo(2 * c.rings!.plus.r)
+    const big: CutResult = { ...c, plus: plus.mesh, minus: minus.mesh, rings: { plus: plus.rings[0], minus: minus.rings[0] } }
+    expect(clash(big, swing(big, 20))).toBeLessThan(1e-2)
+    expect(solid(big.minus).minGap(solid(big.plus), 4)).toBeGreaterThan(1.2)
   })
 })
 

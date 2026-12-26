@@ -18,7 +18,7 @@ import { msg } from './words'
 
 /** The pieces and the cut in hand put away: another scan starts afresh. */
 const forget = () =>
-  useAssemble.setState({ pieces: [], selected: null, tool: null, ringStops: [], ringClosed: false, connectors: [], placing: false, notice: null, paintVersion: null })
+  useAssemble.setState({ pieces: [], selected: null, tool: null, ringStops: [], ringClosed: false, connectors: [], placing: false, notice: null, paintVersion: null, scale: 1 })
 
 const plugin: ScanRulerPlugin = {
   id: 'assemble',

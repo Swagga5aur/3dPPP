@@ -18,7 +18,16 @@ model. Pieces linked by flexible joints are saved together, each where it is,
 as one object: laid apart they would no longer be linked. **Start again** takes the model in whole again, with the paint as it
 is now — the list says when Colourise's paint has changed since.
 
-Each cut, and taking the model in, is one step of the undo history.
+**Scale** makes the model larger or smaller, every piece alike
+(`core/scalePieces.ts`): by a percentage of its size as loaded, or by the size
+it should have along X, Y or Z, the other two going along. It stays standing
+where it stands, and the cut in hand stays in its place on it, while the sizes
+of the connectors in hand stay as set. Joints and pegs made before scale with
+the pieces, their gap and clearance too. The model in the other workspaces
+keeps its size; taken in again, it is made as large as it was.
+
+Each cut, each scaling, and taking the model in, is one step of the undo
+history.
 
 ## Cutting
 
@@ -72,6 +81,14 @@ piece and a flat one on the + piece, for a print-in-place toy that wiggles. A
 cut has one. It goes by itself where it fits best, low on the face and as
 thick as leaves a wall round it, till **Place the joint** or **Ring
 thickness** says otherwise; **Fit it for me** goes back to that.
+
+The room it needs of the cut's face is drawn on it as a diamond, green where it
+fits (`jointRoom`). Where it does not, the diamond and the rings are red, at
+the place that comes nearest to having room, as thick as was set or as thin as
+they are made, and each corner off the face is red. The rings are tried inside
+the piece as well (`ringsInside`): on a bent arm they can stand out of it past a
+face that has room. The panel gives the room needed, the room there is, and a
+button that scales the model just large enough for both.
 
 `core/flexJoint.ts` works it out from the thickness 2r and the **Gap** g.
 Each ring's tube runs through the middle of the other's hole, so the rings'

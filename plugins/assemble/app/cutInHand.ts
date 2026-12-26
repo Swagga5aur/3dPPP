@@ -9,9 +9,11 @@ import type { Vec3 } from '../../../src/core/types'
 import { SeamField } from '../../../src/paint/seams'
 import { closeRound, vertexFolds } from '../core/closeRound'
 import { facePoint, planeFace, ringFace, type CutFace } from '../core/cutFace'
-import { FLEX_SIZE, fitJoint, type FlexPlace } from '../core/flexJoint'
+import { WindingTree } from '../../../src/core/deviation/winding'
+import { FLEX_SIZE, fitJoint, jointRoom, ringsInside, type FlexPlace, type Inside, type JointRoom } from '../core/flexJoint'
 import type { PieceMesh } from '../core/pieceMesh'
 import { edgeGraph, openPath, ringCap, type EdgeGraph, type RingCap } from '../core/ringCut'
+import { boxRound } from '../core/scalePieces'
 import { planeNormal, useAssemble, type Piece } from '../state/assembleStore'
 
 export function selectedPiece(): Piece | null {
@@ -39,6 +41,9 @@ export function boxOf(mesh: PieceMesh): { min: Vec3; max: Vec3 } {
   }
   return box
 }
+
+/** The box round all the pieces: the model's size. */
+export const boxOfAll = (pieces: readonly Piece[]) => boxRound(pieces.map((p) => boxOf(p.mesh)))
 
 export const middleOf = (mesh: PieceMesh): Vec3 => {
   const { min, max } = boxOf(mesh)
@@ -87,6 +92,32 @@ function foldsOf(mesh: PieceMesh): Float32Array {
     folds.set(mesh, f)
   }
   return f
+}
+
+const solids = new WeakMap<PieceMesh, Inside>()
+
+/** Whether a place is inside the piece: made the first time it is asked, a
+ *  pass over the whole piece. */
+function insideOf(mesh: PieceMesh): Inside {
+  let inside = solids.get(mesh)
+  if (!inside) {
+    const tree = new WindingTree(mesh.positions, mesh.indices, { order: 2 })
+    // Wound inside out it is a solid all the same.
+    inside = (x, y, z) => Math.abs(tree.at(x, y, z)) > 0.5
+    solids.set(mesh, inside)
+  }
+  return inside
+}
+
+/** `to` is `from` made `f` times as large about `c`: what was found of its
+ *  edges, its grooves and its inside need not be found again. */
+export function sameShape(from: PieceMesh, to: PieceMesh, f: number, c: Vec3): void {
+  const inside = solids.get(from)
+  if (inside) solids.set(to, (x, y, z) => inside(c[0] + (x - c[0]) / f, c[1] + (y - c[1]) / f, c[2] + (z - c[2]) / f))
+  const g = graphs.get(from)
+  if (g) graphs.set(to, g)
+  const fold = folds.get(from)
+  if (fold) folds.set(to, fold)
 }
 
 /** The plane in hand through the selected piece. */
@@ -174,9 +205,27 @@ export function flexInHand(): FlexPlace[] {
   if (!face) return []
   const key = [face, s.connectors, s.flexSize, s.flexGap]
   if (flexKept && flexKept.key.every((k, i) => k === key[i])) return flexKept.tries
-  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize)
+  const piece = selectedPiece()!
+  // Those whose rings stand out of the piece past the cut are none.
+  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize).filter((p) => ringsInside(insideOf(piece.mesh), p, face.normal, s.flexGap))
   flexKept = { key, tries }
   return tries
+}
+
+let roomKept: { tries: FlexPlace[]; face: CutFace; room: JointRoom | null } | null = null
+
+/** What the flexible joint in hand needs of the cut's face; null while there
+ *  is no such joint in hand. */
+export function flexRoomInHand(): JointRoom | null {
+  const s = useAssemble.getState()
+  const face = s.connKind === 'flex' ? faceInHand() : null
+  if (!face) return null
+  // The places tried are a new list whenever the joint or the face changes.
+  const tries = flexInHand()
+  if (!roomKept || roomKept.tries !== tries || roomKept.face !== face) {
+    roomKept = { tries, face, room: jointRoom(face, insideOf(selectedPiece()!.mesh), s.flexGap, s.connectors[0] ?? null, s.flexSize, tries[0] ?? null) }
+  }
+  return roomKept.room
 }
 
 /** The thickness shown while none is set and none fits. */
