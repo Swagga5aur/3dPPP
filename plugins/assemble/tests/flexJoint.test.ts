@@ -28,6 +28,7 @@ const read = (s: Manifold, label: number): PieceMesh => {
 }
 /** A bar along X from 0, `w` wide, standing on z 0. */
 const bar = (l: number, w: number, h: number) => read(wasm.Manifold.cube([l, w, h]).translate([0, -w / 2, 0]), 1)
+const insideBar = (l: number, w: number, h: number): Inside => (x, y, z) => x > 0 && x < l && Math.abs(y) < w / 2 && z > 0 && z < h
 const solid = (p: PieceMesh) => {
   const mesh = new wasm.Mesh({ numProp: 3, vertProperties: p.positions, triVerts: p.indices })
   mesh.merge()
@@ -99,7 +100,7 @@ describe('a flexible joint', () => {
     // The fin's room used to bite through the flat ring of all these.
     const p = bar(60, 24, 20)
     const face = planeFace(p.positions, p.indices, [30, 0, 0], [1, 0, 0])
-    for (const [size, gap] of [[1.6, 0.7], [2.2, 0.7], [2.8, 0.7], [1.6, 1.2]] as const) {
+    for (const [size, gap] of [[0.4, 0.7], [1.2, 0.7], [1.6, 0.7], [2.8, 0.7]] as const) {
       const c = cutByPlane(wasm, p, [30, 0, 0], [1, 0, 0], null, 'around', { gap, bend: 20, axis: [1, 0, 0], tries: fitJoint(face, gap, null, size) })
       expect(c.rings!.plus.r).toBeCloseTo(size / 2)
       for (const half of [c.plus, c.minus]) {
@@ -108,7 +109,28 @@ describe('a flexible joint', () => {
       }
       for (const k of [-20, 0, 20]) expect(clash(c, swing(c, k)), `${size}, ${gap}, ${k}°`).toBeLessThan(1e-3)
       expect(solid(c.minus).minGap(solid(c.plus), 2)).toBeGreaterThan(gap * 0.85)
-      expect(clash(c, (m) => m.translate([size + 2 * gap, 0, 0]))).toBeGreaterThan(0.05)
+      expect(clash(c, (m) => m.translate([size + gap, 0, 0])), `${size}, ${gap} pulled`).toBeGreaterThan(0.1 * size ** 3)
+    }
+  })
+
+  it('swings the way it is turned, and no other', () => {
+    const p = bar(60, 24, 20)
+    const face = planeFace(p.positions, p.indices, [30, 0, 0], [1, 0, 0])
+    for (const turn of [-30, 45, 90]) {
+      const c = cutByPlane(wasm, p, [30, 0, 0], [1, 0, 0], null, 'around', { gap: 0.7, bend: 20, axis: [1, 0, 0], tries: fitJoint(face, 0.7, null, 3, turn, (q) => ringsInside(insideBar(60, 24, 20), q, [1, 0, 0], 0.7)) })
+      for (const half of [c.plus, c.minus]) {
+        expect(openEdges(half.indices, half.positions.length / 3)).toBe(0)
+        expect(solid(half).decompose()).toHaveLength(1)
+      }
+      const { at, axis } = c.rings!.plus
+      expect(axis[2]).toBeCloseTo(Math.cos((turn * Math.PI) / 180))
+      // About the line it swings about, and the one square to that.
+      const about = (deg: number, off: number) => (m: Manifold) =>
+        m.translate([-at[0], -at[1], -at[2]]).rotate([turn + off, 0, 0]).rotate([0, 0, deg]).rotate([-turn - off, 0, 0]).translate([at[0], at[1], at[2]])
+      for (const k of [-20, 0, 20]) expect(clash(c, about(k, 0)), `${turn} at ${k}°`).toBeLessThan(2e-3)
+      expect(clash(c, about(20, 90)), `${turn} across`).toBeGreaterThan(1)
+      expect(solid(c.minus).minGap(solid(c.plus), 2)).toBeGreaterThan(0.6)
+      expect(clash(c, (m) => m.translate([4, 0, 0]))).toBeGreaterThan(0.5)
     }
   })
 
@@ -157,7 +179,6 @@ describe('a flexible joint', () => {
 
 describe('the room a joint needs', () => {
   const faceOf = (p: PieceMesh, x: number) => planeFace(p.positions, p.indices, [x, 0, 0], [1, 0, 0])
-  const insideBar = (l: number, w: number, h: number): Inside => (x, y, z) => x > 0 && x < l && Math.abs(y) < w / 2 && z > 0 && z < h
 
   it('is shown where it does not fit, with how much larger the piece would have to be', () => {
     for (const [w, h, size] of [[4, 4, null], [4, 20, null], [20, 4, null], [10, 10, 5]] as const) {

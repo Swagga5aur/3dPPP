@@ -7,7 +7,7 @@
 
 import type { PluginHost } from '../../../src/plugins/api'
 import { facePoint, insideFace, onFace } from '../core/cutFace'
-import { jointRings } from '../core/flexJoint'
+import { jointFrame, jointRings } from '../core/flexJoint'
 import { useAssemble } from '../state/assembleStore'
 import { assembleSceneOf, type CutPreview } from '../viewer/assembleScene'
 import { msg } from '../words'
@@ -96,6 +96,10 @@ export function previewOf(): CutPreview | null {
   const room = flexRoomInHand()
   const both = face && room ? jointRings(room.place, face.normal, s.flexGap) : null
   const rings = both ? [both.minus, both.plus] : []
+  const swing =
+    face && room && both
+      ? { at: both.plus.at, ...jointFrame(face.normal, room.place.turn), bend: s.flexBend, length: Math.max(3 * both.plus.R, size * 0.1) }
+      : null
   const connectors = face && !flexible ? s.connectors.map((c) => ({ point: facePoint(face, c.x, c.y), ok: insideFace(face, c.x, c.y) })) : []
   const connector = face && !flexible ? { shape: s.connShape, size: s.connSize, depth: s.connDepth, axis: face.normal } : null
   if (s.tool === 'plane') {
@@ -113,6 +117,7 @@ export function previewOf(): CutPreview | null {
       connector,
       rings,
       room,
+      swing,
       arrow: face ? { origin: face.origin, normal: face.normal, length: size * 0.2 } : null,
     }
   }
@@ -130,6 +135,7 @@ export function previewOf(): CutPreview | null {
     connector,
     rings,
     room,
+    swing,
     arrow: face ? { origin: face.origin, normal: face.normal, length: size * 0.2 } : null,
   }
 }

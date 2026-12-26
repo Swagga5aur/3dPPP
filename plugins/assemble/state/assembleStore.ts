@@ -49,8 +49,8 @@ export const CONNECTOR_DEFAULTS = { size: 4, depth: 5, clearance: 0.15 } as cons
 export const CONNECTOR_RANGE = { size: { min: 0.5, max: 100 }, depth: { min: 0.5, max: 200 }, clearance: { min: 0, max: 5 } } as const
 /** A flexible joint: the air between its parts, mm — as printed-in-place
  *  toys have it — and how far it swings each way, degrees. */
-export const FLEX_DEFAULTS = { gap: 0.7, bend: 20 } as const
-export const FLEX_RANGE = { gap: { min: 0.2, max: 3 }, bend: { min: 5, max: 40 } } as const
+export const FLEX_DEFAULTS = { gap: 0.7, bend: 20, turn: 0 } as const
+export const FLEX_RANGE = { gap: { min: 0.2, max: 3 }, bend: { min: 5, max: 40 }, turn: { min: -90, max: 90 } } as const
 export const TILT_RANGE = 90
 
 interface AssembleState {
@@ -95,6 +95,9 @@ interface AssembleState {
   flexSize: number | null
   flexGap: number
   flexBend: number
+  /** How far the joint is turned about the cut's direction, degrees: which
+   *  way it swings. */
+  flexTurn: number
   /** The colour the face a cut opens is given: that of the surface round
    *  it, or a colour of the palette by its label. */
   capColour: 'around' | number
@@ -108,7 +111,7 @@ interface AssembleState {
   setTool(tool: AssembleTool): void
   select(id: number | null): void
   setPlane(patch: Partial<Pick<AssembleState, 'planeAxis' | 'planeTiltA' | 'planeTiltB' | 'planeShift'>>): void
-  setConnector(patch: Partial<Pick<AssembleState, 'connKind' | 'connShape' | 'connSize' | 'connDepth' | 'connClearance' | 'pegOnPlus' | 'capColour' | 'flexSize' | 'flexGap' | 'flexBend'>>): void
+  setConnector(patch: Partial<Pick<AssembleState, 'connKind' | 'connShape' | 'connSize' | 'connDepth' | 'connClearance' | 'pegOnPlus' | 'capColour' | 'flexSize' | 'flexGap' | 'flexBend' | 'flexTurn'>>): void
   setPlacing(on: boolean): void
   setExplode(v: number): void
   addStop(v: number): void
@@ -150,6 +153,7 @@ export const useAssemble = create<AssembleState>((set, get) => ({
   flexSize: null,
   flexGap: FLEX_DEFAULTS.gap,
   flexBend: FLEX_DEFAULTS.bend,
+  flexTurn: FLEX_DEFAULTS.turn,
   capColour: 'around',
   explode: 0,
   busy: false,

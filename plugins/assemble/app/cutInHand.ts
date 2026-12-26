@@ -203,11 +203,11 @@ export function flexInHand(): FlexPlace[] {
   const s = useAssemble.getState()
   const face = s.connKind === 'flex' ? faceInHand() : null
   if (!face) return []
-  const key = [face, s.connectors, s.flexSize, s.flexGap]
+  const key = [face, s.connectors, s.flexSize, s.flexGap, s.flexTurn]
   if (flexKept && flexKept.key.every((k, i) => k === key[i])) return flexKept.tries
   const piece = selectedPiece()!
   // Those whose rings stand out of the piece past the cut are none.
-  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize).filter((p) => ringsInside(insideOf(piece.mesh), p, face.normal, s.flexGap))
+  const tries = fitJoint(face, s.flexGap, s.connectors[0] ?? null, s.flexSize, s.flexTurn, (p) => ringsInside(insideOf(piece.mesh), p, face.normal, s.flexGap))
   flexKept = { key, tries }
   return tries
 }
@@ -223,13 +223,13 @@ export function flexRoomInHand(): JointRoom | null {
   // The places tried are a new list whenever the joint or the face changes.
   const tries = flexInHand()
   if (!roomKept || roomKept.tries !== tries || roomKept.face !== face) {
-    roomKept = { tries, face, room: jointRoom(face, insideOf(selectedPiece()!.mesh), s.flexGap, s.connectors[0] ?? null, s.flexSize, tries[0] ?? null) }
+    roomKept = { tries, face, room: jointRoom(face, insideOf(selectedPiece()!.mesh), s.flexGap, s.connectors[0] ?? null, s.flexSize, tries[0] ?? null, s.flexTurn) }
   }
   return roomKept.room
 }
 
 /** The thickness shown while none is set and none fits. */
-export const flexSizeShown = (): number => useAssemble.getState().flexSize ?? flexInHand()[0]?.size ?? FLEX_SIZE.min
+export const flexSizeShown = (): number => useAssemble.getState().flexSize ?? flexInHand()[0]?.size ?? FLEX_SIZE.advised
 
 /** The connectors placed, in the piece's coordinates. */
 export function connectorPoints(face: CutFace): Vec3[] {

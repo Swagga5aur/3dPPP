@@ -82,6 +82,12 @@ cut has one. It goes by itself where it fits best, low on the face and as
 thick as leaves a wall round it, till **Place the joint** or **Ring
 thickness** says otherwise; **Fit it for me** goes back to that.
 
+**Turn** turns the joint about the cut's direction, up to 90° each way, to choose
+which way it swings; a blue fan in the view shows it, as far as the **Bend** goes.
+Turned more than 45° off the upright the rings are not filled down to the bed.
+Rings may be set as thin as wanted; under 1.6 mm the panel advises against it,
+and none fitted by itself is thinner.
+
 The room it needs of the cut's face is drawn on it as a diamond, green where it
 fits (`jointRoom`). Where it does not, the diamond and the rings are red, at
 the place that comes nearest to having room, as thick as was set or as thin as

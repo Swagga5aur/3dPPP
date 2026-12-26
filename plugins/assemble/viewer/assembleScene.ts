@@ -59,6 +59,9 @@ export interface CutPreview {
   rings: JointRing[]
   /** What that joint needs of the cut's face, or null for none. */
   room: JointRoom | null
+  /** Which way that joint swings, and how far each way, degrees: about `at`,
+   *  from `x` towards `y` and back. */
+  swing: { at: Vec3; x: Vec3; y: Vec3; bend: number; length: number } | null
   /** The way the cut's + side lies, from the middle of its face. */
   arrow: { origin: Vec3; normal: Vec3; length: number } | null
 }
@@ -68,6 +71,7 @@ const RING_COLOUR = '#ff8a00'
 const OK_COLOUR = '#22c55e'
 const BAD_COLOUR = '#ef4444'
 const ARROW_COLOUR = '#f8fafc'
+const SWING_COLOUR = '#38bdf8'
 
 export class AssembleScene {
   private host: SceneLayerHost
@@ -429,6 +433,27 @@ export class AssembleScene {
         dots.renderOrder = 10
         this.preview.add(dots)
       }
+    }
+    if (p.swing) {
+      // A fan from the line it swings about: as far as it goes each way.
+      const { at, x, y, bend, length } = p.swing
+      const steps = 24
+      const pts: number[] = [...at]
+      for (let i = 0; i <= steps; i++) {
+        const a = ((bend * Math.PI) / 180) * ((2 * i) / steps - 1)
+        for (let k = 0; k < 3; k++) pts.push(at[k] + length * (Math.cos(a) * x[k] + Math.sin(a) * y[k]))
+      }
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+      const edge = new THREE.LineLoop(g, over(new THREE.LineBasicMaterial({ color: SWING_COLOUR })))
+      edge.renderOrder = 9
+      this.preview.add(edge)
+      const inner = new THREE.BufferGeometry()
+      inner.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+      inner.setIndex(Array.from({ length: steps }, (_, i) => [0, i + 1, i + 2]).flat())
+      const fan = new THREE.Mesh(inner, over(new THREE.MeshBasicMaterial({ color: SWING_COLOUR, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })))
+      fan.renderOrder = 7
+      this.preview.add(fan)
     }
     for (const ring of p.rings) {
       const m = new THREE.Mesh(new THREE.TorusGeometry(ring.R, ring.r, 16, 48), over(new THREE.MeshBasicMaterial({ color: p.room?.fits === false ? BAD_COLOUR : OK_COLOUR, opacity: 0.55 })))

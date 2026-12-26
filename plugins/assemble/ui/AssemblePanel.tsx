@@ -178,9 +178,28 @@ export function AssemblePanel({
           </div>
           {flexible ? (
             <>
-              <NumberField label={t('assemble.flex.size')} testId="assemble-flex-size" kind="length" value={flexSizeShown()} step={0.2} min={FLEX_SIZE.min} disabled={busy} hint={t('assemble.flex.size.hint')} onCommit={(v) => s.setConnector({ flexSize: clamp(v, FLEX_SIZE) })} />
+              <NumberField label={t('assemble.flex.size')} testId="assemble-flex-size" kind="length" value={flexSizeShown()} step={0.1} min={FLEX_SIZE.min} disabled={busy} hint={t('assemble.flex.size.hint')} onCommit={(v) => s.setConnector({ flexSize: clamp(v, FLEX_SIZE) })} />
+              <ThinnestAdvised size={flexSizeShown()} />
               <NumberField label={t('assemble.flex.gap')} testId="assemble-flex-gap" kind="length" value={s.flexGap} step={0.05} min={FLEX_RANGE.gap.min} disabled={busy} hint={t('assemble.flex.gap.hint')} onCommit={(v) => s.setConnector({ flexGap: clamp(v, FLEX_RANGE.gap) })} />
               <NumberField label={t('assemble.flex.bend')} testId="assemble-flex-bend" unit="°" value={s.flexBend} step={5} min={FLEX_RANGE.bend.min} disabled={busy} hint={t('assemble.flex.bend.hint')} onCommit={(v) => s.setConnector({ flexBend: clamp(v, FLEX_RANGE.bend) })} />
+              <NumberField label={t('assemble.flex.turn')} testId="assemble-flex-turn" unit="°" value={s.flexTurn} step={5} min={FLEX_RANGE.turn.min} disabled={busy} hint={t('assemble.flex.turn.hint')} onCommit={(v) => s.setConnector({ flexTurn: clamp(v, FLEX_RANGE.turn) })} />
+              <input
+                className="slider"
+                type="range"
+                min={FLEX_RANGE.turn.min}
+                max={FLEX_RANGE.turn.max}
+                step={5}
+                value={s.flexTurn}
+                aria-label={t('assemble.flex.turn')}
+                data-test="assemble-flex-turn-slider"
+                disabled={busy}
+                onChange={(e) => s.setConnector({ flexTurn: Number(e.target.value) })}
+              />
+              {room?.unfilled && (
+                <p className="hint" data-test="assemble-flex-unfilled">
+                  {t('assemble.flex.turn.unfilled')}
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -333,6 +352,19 @@ function ScaleGroup({ busy }: { busy: boolean }) {
       })}
       {cut && <p className="hint">{t('assemble.scale.cut')}</p>}
     </div>
+  )
+}
+
+/** How thin a joint's rings should be at the least: advice, not a bound. */
+function ThinnestAdvised({ size }: { size: number }) {
+  const t = useT()
+  const len = useLength()
+  const least = len.fmt(FLEX_SIZE.advised, 1)
+  const thin = size < FLEX_SIZE.advised - 1e-9
+  return (
+    <p className={thin ? 'hint assemble-bad' : 'hint'} data-test="assemble-flex-advised">
+      {thin ? t('assemble.flex.size.thin', { least }) : t('assemble.flex.size.advised', { least })}
+    </p>
   )
 }
 

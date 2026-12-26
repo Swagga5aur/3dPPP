@@ -17,6 +17,9 @@
   Where it does not fit, a button scales the model just large enough.
 - Assemble: a flexible joint with thin rings is made. With the usual gap, any
   ring thinner than about 3 was refused for want of room, however much there was.
+  The rings may be as thin as wanted; the panel gives the suggested minimum.
+- Assemble: **Turn** chooses which way a flexible joint swings, from side to
+  side, up and down or between. A blue fan shows it.
 - Rig: **Suggest joints** finds the limbs from the model's shape and puts
   joints down the middle of each, the same on both sides where the model is.
   **Limbs** asks for more or fewer. A joint dragged keeps its depth in the body

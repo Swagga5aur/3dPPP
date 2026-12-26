@@ -88,7 +88,7 @@ export function useAssemblePlugin(host: PluginHost): PluginRuntime {
   }, [selected, tool, placing, ringClosed, pieces, sceneRef])
 
   // The cut in hand, drawn again whenever anything it is made from changes.
-  const cutKey = useAssemble((s) => [s.planeAxis, s.planeTiltA, s.planeTiltB, s.planeShift, s.ringStops, s.ringClosed, s.connectors, s.connShape, s.connSize, s.connDepth, s.connKind, s.flexSize, s.flexGap].join('|'))
+  const cutKey = useAssemble((s) => [s.planeAxis, s.planeTiltA, s.planeTiltB, s.planeShift, s.ringStops, s.ringClosed, s.connectors, s.connShape, s.connSize, s.connDepth, s.connKind, s.flexSize, s.flexGap, s.flexBend, s.flexTurn].join('|'))
   const stops = useAssemble((s) => s.ringStops)
   const connectors = useAssemble((s) => s.connectors)
   useEffect(() => {
