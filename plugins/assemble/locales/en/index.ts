@@ -72,7 +72,7 @@ export default {
   'assemble.ring.error.short': 'The ring is too small to cut along. Click its points further apart.',
   'assemble.ring.error.crosses': 'The ring crosses itself. Clear it and click the points round the piece in order.',
   'assemble.ring.error.notEdges': 'The ring does not run along the surface all the way. Clear it and draw it again.',
-  'assemble.ring.error.notAround': 'The ring does not go all the way round: the surface on one side of it joins the other. Draw it right round the arm or part to cut off.',
+  'assemble.ring.error.notAround': 'The two sides of the ring still hold together: it does not go all the way round, or the parts have grown together somewhere else. Draw it right round the arm or part to cut off, or move it past where they touch.',
 
   'assemble.connect.name': 'Connectors',
   'assemble.connect.info.peg': '<b>Peg</b> grows a peg out of one piece and makes the matching hole in the other, larger by the clearance all round, so the two push together.',

@@ -13,7 +13,7 @@ import { cutByPlane, cutByRing, type Connectors } from '../core/cutSolid'
 import { faceRegions, insideFace, planeFace } from '../core/cutFace'
 import { fillLabels, meshVolume, openEdges, type PieceMesh } from '../core/pieceMesh'
 import { closeRound } from '../core/closeRound'
-import { earClip, edgeGraph, openPath, splitByRing } from '../core/ringCut'
+import { earClip, edgeGraph, openPath, ringCap, SidesJoined, splitByRing } from '../core/ringCut'
 import { buildPainted3mf } from '../../../src/core/painted3mf'
 
 let wasm: ManifoldToplevel
@@ -164,6 +164,51 @@ describe('a ring cut', () => {
     // From row[2] straight back to row[0] is no edge of the mesh.
     expect(() => splitByRing(t, [row[0], row[1], row[2]])).toThrow(/along the surface/)
     expect(() => splitByRing(t, [...row, row[3]])).toThrow(/crosses itself/)
+  })
+})
+
+describe('a ring cut where the surface runs past the ring', () => {
+  const meshOf = (m: InstanceType<ManifoldToplevel['Manifold']>): PieceMesh => {
+    const mesh = m.getMesh()
+    return { positions: Float32Array.from(mesh.vertProperties), indices: Uint32Array.from(mesh.triVerts), labels: new Uint8Array(mesh.triVerts.length / 3).fill(2) }
+  }
+  /** The vertex nearest a place. */
+  const nearest = (p: PieceMesh, at: number[]) => {
+    let best = 0
+    let least = Infinity
+    for (let v = 0; v < vertexCount(p); v++) {
+      const d = Math.hypot(...at.map((x, k) => p.positions[v * 3 + k] - x))
+      if (d < least) [best, least] = [v, d]
+    }
+    return best
+  }
+  /** Tubes bent round Y at x = 10, height 20. */
+  const bent = () => wasm.Manifold.revolve(wasm.CrossSection.circle(1, 16).translate([4, 0]), 32).rotate([90, 0, 0]).translate([10, 0, 20])
+
+  it('cuts through a tunnel from one side of it to the other', () => {
+    const p = meshOf(wasm.Manifold.cylinder(40, 10, 10, 48).subtract(bent()).refineToLength(1.2))
+    const ring = ringOf(p, [nearest(p, [-6, -8, 20]), nearest(p, [-10, 0, 20]), nearest(p, [-6, 8, 20])])
+    expect(() => splitByRing(p, ring)).toThrow(SidesJoined)
+    expect(() => cutByRing(null, p, ring, null, 'around')).toThrow(SidesJoined)
+    const out = cutByRing(wasm, p, ring, null, 5)
+    const volumes = [out.plus, out.minus].map((m) => meshVolume(m.positions, m.indices))
+    expect(volumes[0] + volumes[1]).toBeCloseTo(meshVolume(p.positions, p.indices), -1)
+    for (const v of volumes) expect(v).toBeGreaterThan(5000)
+    for (const m of [out.plus, out.minus]) {
+      expect(openEdges(m.indices, vertexCount(m))).toBe(0)
+      expect(new Set(m.labels)).toEqual(new Set([2, 5]))
+    }
+    // The same way round as a cut along the surface: + is the side the
+    // ring winds round anticlockwise.
+    const [low, high] = zRange(out.plus)
+    const up = ringCap(p.positions, ring).normal[2] > 0
+    expect(up ? high : low).toBeCloseTo(up ? 40 : 0)
+  })
+
+  it('refuses a ring round one arm of a loop, which holds together the other way', () => {
+    const p = meshOf(bent().refineToLength(0.5))
+    const ring = ringOf(p, [nearest(p, [14, -1, 20]), nearest(p, [15, 0, 20]), nearest(p, [14, 1, 20])])
+    expect(() => cutByRing(wasm, p, ring, null, 'around')).toThrow(/still hold together/)
   })
 })
 

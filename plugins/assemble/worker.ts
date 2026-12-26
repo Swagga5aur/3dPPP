@@ -7,6 +7,7 @@ import type { WorkerPlugin } from '../../src/core/workerPluginApi'
 import { cutByPlane, cutByRing } from './core/cutSolid'
 import { loadManifold } from './core/manifold'
 import { ASSEMBLE, pieceBuffers, type CutRequest } from './core/protocol'
+import { SidesJoined } from './core/ringCut'
 import { msg } from './words'
 
 const plugin: WorkerPlugin = {
@@ -17,10 +18,18 @@ const plugin: WorkerPlugin = {
     ctx.progress(msg('assemble.progress.cutting'))
     const needsSolid = req.how === 'plane' || req.flex !== null || req.held.length > 0 || (req.connectors !== null && req.connectors.points.length > 0)
     const wasm = needsSolid ? await loadManifold() : null
-    const result =
+    const make = (wasm: Awaited<ReturnType<typeof loadManifold>> | null) =>
       req.how === 'plane'
         ? cutByPlane(wasm!, req.piece, req.origin, req.normal, req.connectors, req.capLabel, req.flex, req.held)
         : cutByRing(wasm, req.piece, req.ring, req.connectors, req.capLabel, req.flex, req.held)
+    let result
+    try {
+      result = make(wasm)
+    } catch (error) {
+      // A ring round a part with a tunnel past it takes a solid after all.
+      if (wasm || !(error instanceof SidesJoined)) throw error
+      result = make(await loadManifold())
+    }
     const transfer = [...pieceBuffers(result.plus), ...pieceBuffers(result.minus), ...result.dowels.flatMap(pieceBuffers)]
     return { result, transfer }
   },

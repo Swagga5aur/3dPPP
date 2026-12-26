@@ -276,7 +276,10 @@ function wayBack(positions: Float32Array, graph: EdgeGraph, drawn: readonly numb
  *  leaves the surface in one — through a hole in it — or cuts off no more
  *  than a patch of it is passed over for the next: level without the grooves,
  *  then with the front told by its surface, then the shortest that does not
- *  cross what is drawn. Where none does better, the one cutting off most. */
+ *  cross what is drawn. Where none does better, the roundest:
+ *  at a hollow end — a trouser leg's hem — the others slip through the wall
+ *  and back, and one that goes round may meet a tunnel in the surface, which
+ *  the cut can take (cutSolid.ts). */
 export function closeRound(positions: Float32Array, indices: Uint32Array, graph: EdgeGraph, drawn: readonly number[], fold: Float32Array | null = null): number[] | null {
   if (drawn.length < 2 || drawn[0] === drawn[drawn.length - 1]) return null
   const front = frontOf(positions, indices, drawn)
@@ -297,14 +300,34 @@ export function closeRound(positions: Float32Array, indices: Uint32Array, graph:
   for (const way of ways) {
     const back = way()
     if (!back) continue
-    const swell = cutOff(positions, indices, [...drawn, ...back.slice(1, -1)])
-    if (swell > PATCH) return back
-    if (swell > most) {
-      most = swell
+    const ring = [...drawn, ...back.slice(1, -1)]
+    if (cutOff(positions, indices, ring) > PATCH) return back
+    const round = roundness(positions, ring)
+    if (round > most) {
+      most = round
       best = back
     }
   }
   return best
+}
+
+/** The area a ring goes round, seen from where it is largest, against its
+ *  length squared: most for a circle, next to nothing for a way there and
+ *  back. */
+function roundness(positions: Float32Array, ring: readonly number[]): number {
+  const o = ring[0] * 3
+  const sum: Vec3 = [0, 0, 0]
+  let length = 0
+  ring.forEach((v, i) => {
+    const w = ring[(i + 1) % ring.length]
+    length += Math.hypot(positions[w * 3] - positions[v * 3], positions[w * 3 + 1] - positions[v * 3 + 1], positions[w * 3 + 2] - positions[v * 3 + 2])
+  })
+  const from = (v: number): Vec3 => [positions[v * 3] - positions[o], positions[v * 3 + 1] - positions[o + 1], positions[v * 3 + 2] - positions[o + 2]]
+  for (let i = 1; i + 1 < ring.length; i++) {
+    const c = cross(from(ring[i]), from(ring[i + 1]))
+    for (let k = 0; k < 3; k++) sum[k] += c[k] / 2
+  }
+  return Math.hypot(...sum) / (length * length)
 }
 
 const neighboursOf = new WeakMap<Uint32Array, Int32Array>()

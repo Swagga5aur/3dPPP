@@ -8,7 +8,8 @@
 // cutting any: every triangle lies wholly on one side of it. The side each
 // is on is found by walking the surface from the ring without crossing it;
 // a ring that does not go all the way round reaches the far side, and says
-// so. Both sides are then closed with the same surface spanning the ring —
+// so. So does one round a part with a tunnel through it past the ring, though
+// it does go round: that is cut as a solid instead (cutSolid.ts). Both sides are then closed with the same surface spanning the ring —
 // triangulated flat in the plane that fits the ring best, and lifted back
 // onto the ring's own points — once facing each way, so the two pieces meet
 // face to face exactly, as a peg and its hole need.
@@ -267,6 +268,13 @@ export function earClip(xs: readonly number[], ys: readonly number[]): number[] 
   return out
 }
 
+/** The surface on one side of the ring joins the other. */
+export class SidesJoined extends MessageError {
+  constructor() {
+    super(msg('assemble.ring.error.notAround'))
+  }
+}
+
 export interface RingSplit {
   /** The side the ring's edges are walked forward on, and the other —
    *  each closed with the ring's cap. */
@@ -346,7 +354,7 @@ export function splitByRing(mesh: PieceMesh, ring: readonly number[], capLabel: 
         side[u] = side[t]
         queue[tail++] = u
       } else if (side[u] !== side[t]) {
-        throw new MessageError(msg('assemble.ring.error.notAround'))
+        throw new SidesJoined()
       }
     }
   }

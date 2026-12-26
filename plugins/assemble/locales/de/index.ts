@@ -70,7 +70,7 @@ export default {
   'assemble.ring.error.short': 'Der Ring ist zu klein, um entlang zu schneiden. Klicke seine Punkte weiter auseinander.',
   'assemble.ring.error.crosses': 'Der Ring kreuzt sich selbst. Lösche ihn und klicke die Punkte der Reihe nach um das Teil.',
   'assemble.ring.error.notEdges': 'Der Ring läuft nicht ganz über die Oberfläche. Lösche ihn und zeichne ihn neu.',
-  'assemble.ring.error.notAround': 'Der Ring geht nicht ganz herum: Die Oberfläche auf einer Seite hängt mit der anderen zusammen. Zeichne ihn ganz um den Arm oder das Stück, das ab soll.',
+  'assemble.ring.error.notAround': 'Die beiden Seiten des Rings hängen noch zusammen: Er geht nicht ganz herum, oder die Teile sind an anderer Stelle verwachsen. Zeichne ihn ganz um den Arm oder das Stück, das ab soll, oder setze ihn hinter die Stelle, an der sie sich berühren.',
 
   'assemble.connect.name': 'Verbinder',
   'assemble.connect.info.peg': '<b>Zapfen</b> lässt einen Zapfen aus dem einen Teil wachsen und macht im anderen das passende Loch, rundum um das Spiel größer, sodass die beiden zusammengesteckt werden.',

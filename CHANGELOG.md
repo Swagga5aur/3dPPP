@@ -10,6 +10,9 @@
 - Assemble: a ring closes by itself. Click two or more points along the front
   of an arm or a leg; a faint line shows the way round the back, along the
   groove where there is one, and **Close it round** takes it.
+- Assemble: a ring cuts where the surface has a tunnel or a hole past it, as at
+  the hollow hem of a trouser leg. It was refused as not going all the way
+  round. The way round the back no longer slips through such a hole and back.
 - Assemble: **Scale** makes the whole model larger or smaller, by a percentage
   or by the size it should have. The cut in hand stays where it is.
 - Assemble: the room a flexible joint needs is drawn on the cut face, green

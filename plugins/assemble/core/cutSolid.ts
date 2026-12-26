@@ -19,7 +19,7 @@ import { msg } from '../words'
 import { planeFace, facePoint } from './cutFace'
 import { flexJoint, holdsRing, type Flex, type JointRing } from './flexJoint'
 import { fillLabels, openEdges, type PieceMesh } from './pieceMesh'
-import { splitByRing } from './ringCut'
+import { ringCap, SidesJoined, splitByRing, type RingCap, type RingSplit } from './ringCut'
 
 /** How the pieces of a cut are held together. */
 export interface ConnectorSettings {
@@ -265,7 +265,8 @@ export function cutByPlane(
 /** Cut `piece` along a ring of its vertices (see ringCut) and put the
  *  connectors in. The ring's + side is the one its edges run forward on. A
  *  ring cut with no connectors needs no solid: it works on an open piece as
- *  well. */
+ *  well. Only where the surface runs past the ring through a tunnel does it
+ *  take one: SidesJoined is thrown then when there is no `wasm`. */
 export function cutByRing(
   wasm: ManifoldToplevel | null,
   piece: PieceMesh,
@@ -275,7 +276,13 @@ export function cutByRing(
   flex: Flex | null = null,
   held: readonly JointRing[] = [],
 ): CutResult {
-  const split = splitByRing(piece, ring, capLabel)
+  let split: RingSplit
+  try {
+    split = splitByRing(piece, ring, capLabel)
+  } catch (error) {
+    if (!(error instanceof SidesJoined) || !wasm || openEdges(piece.indices, piece.positions.length / 3) > 0) throw error
+    return cutThrough(wasm, piece, ring, connectors, capLabel, flex, held)
+  }
   const joined = flex !== null || held.length > 0 || (connectors !== null && connectors.points.length > 0)
   if (!joined || !wasm) return { plus: split.forward, minus: split.backward, dowels: [], breaksOut: [], rings: null, held: [] }
   const made: Manifold[] = []
@@ -302,6 +309,161 @@ export function cutByRing(
   } finally {
     for (const x of made) x.delete()
   }
+}
+
+/** A sheet's thickness, and how far it stands out past the ring, as shares of
+ *  the ring's mean step, or of a millimetre where that is longer. The least
+ *  that parts the piece is taken: more than a little is needed where the ring
+ *  slips through a hole in a thin wall — a trouser leg's — and runs behind it
+ *  for a way, leaving a strip of the wall outside it. Never so far that it
+ *  cuts into another part beside the one the ring is round. */
+const SHEET = 0.02
+const SHEET_OUT = [0.1, 1, 2, 3, 5]
+/** A part of the piece with more than this share of the sheet's face on both
+ *  of its sides joins them, and no more than it may be cut beside the ring.
+ *  Less is a nick, where the sheet's edge ends inside
+ *  what it stands out into. */
+const NICK = 0.1
+
+/** Cut `piece` along a ring its surface runs past, through a tunnel from one
+ *  side to the other: as a solid, by a sheet spanning the ring, too thin to
+ *  show. Throws SidesJoined when the two sides hold together elsewhere. */
+function cutThrough(
+  wasm: ManifoldToplevel,
+  piece: PieceMesh,
+  ring: readonly number[],
+  connectors: Connectors | null,
+  capLabel: number | 'around',
+  flex: Flex | null,
+  held: readonly JointRing[],
+): CutResult {
+  const made: Manifold[] = []
+  try {
+    const { solid, id } = solidOf(wasm, piece, made)
+    const cap = ringCap(piece.positions, ring)
+    const at = new Float32Array(ring.length * 3)
+    ring.forEach((v, i) => at.set(piece.positions.subarray(v * 3, v * 3 + 3), i * 3))
+    let sides: { plus: Manifold; minus: Manifold } | null = null
+    for (const out of SHEET_OUT) sides ??= partBySheet(wasm, solid, id, at, cap, out, made)
+    if (!sides) throw new SidesJoined()
+    if (flex) {
+      const done = flexJoint(wasm, solid, sides.plus, sides.minus, flex, at, made)
+      return finish(wasm, done.plus, done.minus, id, piece.labels, null, capLabel, held, done.rings, made)
+    }
+    const placed = connectors && { ...connectors, points: connectors.points.map((p) => ontoCap(p, connectors.axis, at, cap.triangles)) }
+    return finish(wasm, sides.plus, sides.minus, id, piece.labels, placed, capLabel, held, null, made)
+  } finally {
+    for (const x of made) x.delete()
+  }
+}
+
+/** The two sides of the sheet spanning a ring, its points `at`: the + side is
+ *  the one the ring winds round anticlockwise. Null when one part of the
+ *  piece lies on both. */
+function partBySheet(wasm: ManifoldToplevel, solid: Manifold, id: number, at: Float32Array, cap: RingCap, out: number, made: Manifold[]): { plus: Manifold; minus: Manifold } | null {
+  const m = at.length / 3
+  const n = cap.normal
+  let length = 0
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m
+    length += Math.hypot(at[j * 3] - at[i * 3], at[j * 3 + 1] - at[i * 3 + 1], at[j * 3 + 2] - at[i * 3 + 2])
+  }
+  const step = Math.min(1, length / m)
+  // Which way is out of the ring in its plane, at each of its points.
+  const outward = Array.from({ length: m }, (_, i): Vec3 => {
+    const a = ((i + m - 1) % m) * 3, b = ((i + 1) % m) * 3
+    const t: Vec3 = [at[b] - at[a], at[b + 1] - at[a + 1], at[b + 2] - at[a + 2]]
+    const o: Vec3 = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]]
+    const l = Math.hypot(...o) || 1
+    return [o[0] / l, o[1] / l, o[2] / l]
+  })
+  /** The ring's point `i` moved out by `by` steps, on the sheet's upper side
+   *  or its lower. */
+  const edgeAt = (i: number, by: number, side: 1 | -1): Vec3 => {
+    const p = (k: number) => at[i * 3 + k] + by * step * outward[i][k] + side * (SHEET / 2) * step * n[k]
+    return [p(0), p(1), p(2)]
+  }
+  const points = new Float32Array(m * 6)
+  for (let i = 0; i < m; i++) {
+    points.set(edgeAt(i, SHEET_OUT[0], 1), i * 3)
+    points.set(edgeAt(i, SHEET_OUT[0], -1), (m + i) * 3)
+  }
+  const tris: number[] = [...cap.triangles]
+  for (let k = 0; k < cap.triangles.length; k += 3) tris.push(m + cap.triangles[k], m + cap.triangles[k + 2], m + cap.triangles[k + 1])
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m
+    tris.push(m + i, m + j, j, m + i, j, i)
+  }
+  let sheet = solidOf(wasm, { positions: points, indices: Uint32Array.from(tris), labels: null }, made).solid
+  if (out > SHEET_OUT[0]) {
+    // Further out, plate by plate: where the ring bends in they overlap.
+    const plates = Array.from({ length: m }, (_, i) => {
+      const j = (i + 1) % m
+      return wasm.Manifold.hull([0, out].flatMap((by) => [edgeAt(i, by, 1), edgeAt(i, by, -1), edgeAt(j, by, 1), edgeAt(j, by, -1)]))
+    })
+    made.push(...plates)
+    const core = sheet
+    sheet = wasm.Manifold.union([core, ...plates])
+    const taken = solid.intersect(sheet)
+    const bits = taken.decompose()
+    const shared = bits.map((b) => b.intersect(core))
+    made.push(sheet, taken, ...bits, ...shared)
+    // What it cuts apart from the ring's own: a scrap of the same wall, or
+    // the edge of another part. More is too far out.
+    const beside = bits.reduce((sum, b, i) => sum + (shared[i].isEmpty() ? b.volume() : 0), 0)
+    if (beside > NICK * taken.volume()) return null
+  }
+  const cut = solid.subtract(sheet)
+  made.push(cut)
+  const parts = cut.decompose()
+  made.push(...parts)
+
+  // A part under whose face the sheet lay is on the + side, one it lay over
+  // on the −.
+  const faced = parts.map((part) => {
+    const { above, below } = sheetFaces(part, id, n)
+    return { part, above, below }
+  })
+  const whole = faced.reduce((sum, p) => sum + p.above, 0)
+  const plus: Manifold[] = []
+  const minus: Manifold[] = []
+  const loose: Manifold[] = []
+  for (const { part, above, below } of faced) {
+    if (Math.min(above, below) > NICK * whole) return null
+    ;(above > below ? plus : below > above ? minus : loose).push(part)
+  }
+  if (plus.length === 0 || minus.length === 0) return null
+  // A shell the sheet never touched stays with the larger side.
+  const volume = (xs: Manifold[]) => xs.reduce((sum, x) => sum + x.volume(), 0)
+  ;(volume(plus) >= volume(minus) ? plus : minus).push(...loose)
+  const oneOf = (xs: Manifold[]): Manifold => {
+    if (xs.length === 1) return xs[0]
+    const all = wasm.Manifold.compose(xs)
+    made.push(all)
+    return all
+  }
+  return { plus: oneOf(plus), minus: oneOf(minus) }
+}
+
+/** The area of a part's faces that are not the piece's own, `id`: of those
+ *  the sheet lay under, facing against `n`, and of those it lay over. */
+function sheetFaces(part: Manifold, id: number, n: Vec3): { above: number; below: number } {
+  const mesh = part.getMesh()
+  const p = mesh.vertProperties
+  let above = 0
+  let below = 0
+  for (let r = 0; r < mesh.runOriginalID.length; r++) {
+    if (mesh.runOriginalID[r] === id) continue
+    for (let k = mesh.runIndex[r]; k < mesh.runIndex[r + 1]; k += 3) {
+      const [a, b, c] = [0, 1, 2].map((e) => mesh.triVerts[k + e] * mesh.numProp)
+      const u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]]
+      const v = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]]
+      const area = ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]) / 2
+      if (area < 0) above -= area
+      else below += area
+    }
+  }
+  return { above, below }
 }
 
 /** Where the line through `p` along `axis` meets the cap — the nearest
